@@ -3557,8 +3557,12 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     }
     return G*goalScale(m,qk);
   }
+  /* A target under 1 keeps two decimals: 3% a quarter is 0.23 a week, and
+     rounding it to a whole number showed the goal as 0. */
   function fmtTgt(m,v){ if(v===''||v===null||isNaN(Number(v))) return '';
-    return (m.unit==='percent') ? fmtVal(m,Math.round(Number(v)*10)/10) : fmtVal(m,Math.round(Number(v))); }
+    const n=Number(v);
+    if(n!==0 && Math.abs(n)<1) return fmtVal(m,Math.round(n*100)/100);
+    return (m.unit==='percent') ? fmtVal(m,Math.round(n*10)/10) : fmtVal(m,Math.round(n)); }
   function tierBandsGoal(m,goal){ const g=Number(goal); const p=(Number(m.tierPct)||0)/100;
     if(goal===''||goal===undefined||goal===null||isNaN(g)) return null;
     return (m.direction==='lower') ? { great:g*(1-p), good:g, warn:g*(1+p) } : { great:g*(1+p), good:g, warn:g*(1-p) }; }
