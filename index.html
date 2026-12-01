@@ -1887,6 +1887,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       <label style="display:block;">Whose priorities to show</label>
       <select id="sec-people-mode" style="width:100%;" onchange="secPeopleModeChanged()">
         <option value="attendees">The people in this meeting (default)</option>
+        <option value="all">Everyone — every priority this quarter</option>
         <option value="custom">Choose specific people…</option>
       </select>
       <div id="secPeopleList" style="display:none;margin-top:8px;max-height:170px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px;"></div>
@@ -6430,9 +6431,11 @@ Herd Life`;
     }catch(e){}
     return (typeof cur==='function')?cur():null;
   }
-  /* who a quarterly-priority section shows: its explicit people list, else the meeting's
-     attendees (the default). null = everyone (meeting has no attendees). */
+  /* who a quarterly-priority section shows: everyone (sec.everyone), its explicit people list,
+     else the meeting's attendees (the default). null = everyone (set to everyone, or the
+     meeting has no attendees). */
   function rockScopeEmails(m, sec){
+    if(sec && sec.everyone) return null;
     if(sec && Array.isArray(sec.people) && sec.people.length) return sec.people.slice();
     const att=(m&&m.attendees)?m.attendees.filter(Boolean):[];
     return att.length?att:null;
@@ -6452,7 +6455,7 @@ Herd Life`;
     rocks=sortRocks(rocks);
     const opt=(v,l)=>'<option value="'+v+'"'+(rockSort===v?' selected':'')+'>'+l+'</option>';
     const bar='<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">'
-      + '<span style="font-size:.82rem;color:var(--muted);">'+esc(q.name||'This quarter')+' — '+rocks.length+' priorit'+(rocks.length===1?'y':'ies')+(scope!==null?' for the people here':'')+'. Click a name to open it, or the row for its timeline.</span>'
+      + '<span style="font-size:.82rem;color:var(--muted);">'+esc(q.name||'This quarter')+' — '+rocks.length+' priorit'+(rocks.length===1?'y':'ies')+(scope!==null?' for the people here':((sec&&sec.everyone)?' across everyone':''))+'. Click a name to open it, or the row for its timeline.</span>'
       + '<span style="font-size:.82rem;color:var(--muted);">Sort: <select onchange="setRockSort(this.value)">'
       + opt('progDesc','Most done first')+opt('progAsc','Least done first')+opt('complete','Complete first')+opt('pm','By owner')+'</select></span></div>';
     return bar+rocks.map((e,i)=>{
@@ -6523,8 +6526,9 @@ Herd Life`;
     if(!q) return '<div class="mtg-empty">'+(sec.quarterId
       ? 'The quarter this section was set to no longer exists. Use ✎ to pick another one.'
       : 'No quarter loaded.')+'</div>';
-    const attendees=(rockScopeEmails(m,sec)||(m.attendees||[])).filter(Boolean);
-    if(!attendees.length) return '<div class="mtg-empty">Nobody is on this meeting yet — add attendees and their priorities will show up here.</div>';
+    const everyone=!!(sec&&sec.everyone);
+    const attendees=everyone?[]:(rockScopeEmails(m,sec)||(m.attendees||[])).filter(Boolean);
+    if(!everyone && !attendees.length) return '<div class="mtg-empty">Nobody is on this meeting yet — add attendees and their priorities will show up here.</div>';
 
     /* same set of rocks the Quarterly Priorities section shows: things actually committed to */
     /* not filtered by teamVisible: the attendee list scopes this section, so a team-role viewer
@@ -6532,10 +6536,12 @@ Herd Life`;
     const prios=(q.entries||[]).filter(e=>e.type==='priority' && (e.committed || stageOf(e)==='scheduled' || stageOf(e)==='complete' || isComplete(e)));
     const tasksAll=pvAllTasks(prios);
 
-    /* owners = the people in this meeting, deduped through resolvePerson so a name and an
-       email for the same person don't show up as two cards */
+    /* owners = the people in this meeting (or, set to everyone, every PM and task owner this
+       quarter), deduped through resolvePerson so a name and an email for the same person don't
+       show up as two cards */
     const keys=new Map();
-    attendees.forEach(a=>{ const r=resolvePerson(a)||a; if(r) keys.set(String(r).toLowerCase(), r); });
+    const pool=everyone?prios.map(e=>e.pm).concat(tasksAll.map(t=>t.owner)).filter(Boolean):attendees;
+    pool.forEach(a=>{ const r=resolvePerson(a)||a; if(r) keys.set(String(r).toLowerCase(), r); });
     const owners=[...keys.values()].sort((a,b)=>String(pmName(a)).toLowerCase().localeCompare(String(pmName(b)).toLowerCase()));
     const ownerTasks=o=>tasksAll.filter(t=>t.owner && sameEmail(t.owner,o));
     const ownerPms=o=>prios.filter(e=>e.pm && sameEmail(e.pm,o));
@@ -6570,11 +6576,11 @@ Herd Life`;
       </div>`;
     }).join('');
 
-    if(!cards) return '<div class="mtg-empty">Nobody in this meeting is PMing a priority or holding a task on one in '+esc(q.name||'this quarter')+'.</div>';
+    if(!cards) return '<div class="mtg-empty">'+(everyone?'Nobody is':'Nobody in this meeting is')+' PMing a priority or holding a task on one in '+esc(q.name||'this quarter')+'.</div>';
     const shownTasks=owners.reduce((n,o)=>n+ownerTasks(o).length,0);
     const bar='<div style="font-size:.82rem;color:var(--muted);margin-bottom:10px;">'
       + esc(q.name||'This quarter')+(sec.quarterId?'':' (follows whichever quarter is active)')
-      + ' — '+shownTasks+' task'+(shownTasks===1?'':'s')+' for the people in this meeting. Click a priority to open it.</div>';
+      + ' — '+shownTasks+' task'+(shownTasks===1?'':'s')+(everyone?' across everyone':' for the people in this meeting')+'. Click a priority to open it.</div>';
     return bar+cards;
   }
 
@@ -6618,11 +6624,11 @@ Herd Life`;
       </div>`;
     }).join('');
     const day=ref.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
-    if(!cards) return '<div class="mtg-empty">Nobody in this meeting has a task scheduled to be in progress on '+esc(day)+' (or overdue) in '+esc(q.name||'this quarter')+'.</div>';
+    if(!cards) return '<div class="mtg-empty">'+(sec.everyone?'Nobody has':'Nobody in this meeting has')+' a task scheduled to be in progress on '+esc(day)+' (or overdue) in '+esc(q.name||'this quarter')+'.</div>';
     const bar='<div style="font-size:.82rem;color:var(--muted);margin-bottom:10px;">'
       + esc(q.name||'This quarter')+(sec.quarterId?'':' (follows whichever quarter is active)')
       + ' — '+nWin+' task'+(nWin===1?'':'s')+' that should be in progress on '+esc(day)+(nLate?(', plus '+nLate+' overdue'):'')
-      + ', for the people in this meeting. Click a priority to open it. Use ✎ to show every task instead.</div>';
+      + (sec.everyone?', across everyone':', for the people in this meeting')+'. Click a priority to open it. Use ✎ to show every task instead.</div>';
     return bar+cards;
   }
 
@@ -7284,8 +7290,8 @@ Herd Life`;
     document.getElementById('sec-id').value=sid; document.getElementById('sec-title').value=sec.title||''; document.getElementById('sec-type').value=sec.type||'notes';
     document.getElementById('secModalTitle').textContent='✎ Edit section'; document.getElementById('secSaveLabel').textContent='Save changes';
     const pm=document.getElementById('sec-people-mode'); const pl=document.getElementById('secPeopleList');
-    if(Array.isArray(sec.people) && sec.people.length){ if(pm) pm.value='custom'; if(pl) pl.style.display='block'; secPeoplePopulate(sec.people); }
-    else { if(pm) pm.value='attendees'; if(pl){ pl.style.display='none'; pl.innerHTML=''; } }
+    if(Array.isArray(sec.people) && sec.people.length && !sec.everyone){ if(pm) pm.value='custom'; if(pl) pl.style.display='block'; secPeoplePopulate(sec.people); }
+    else { if(pm) pm.value=sec.everyone?'all':'attendees'; if(pl){ pl.style.display='none'; pl.innerHTML=''; } }
     document.getElementById('secErr').textContent=''; secTypeChanged(sec.quarterId||'',sec.taskFilter||'window'); document.getElementById('mtgSecModal').classList.add('show'); }
   function closeAddSection(){ document.getElementById('mtgSecModal').classList.remove('show'); }
   function saveAddSection(){ const m=mtgsStore.find(x=>x.id===curMtgId); if(!m) return;
@@ -7293,18 +7299,20 @@ Herd Life`;
     const type=document.getElementById('sec-type').value; const sid=document.getElementById('sec-id').value;
     const quarterId=(type==='qpriOwners') ? (document.getElementById('sec-quarter').value||'') : null;
     const taskFilter=(type==='qpriOwners') ? (document.getElementById('sec-taskfilter').value==='all'?'all':'window') : null;
-    // "whose priorities" — null means follow the meeting's attendees (the default)
-    let people=null;
+    // "whose priorities" — null means follow the meeting's attendees (the default); everyone = every priority this quarter
+    let people=null, everyone=false;
     if(type==='qpriorities'||type==='qpriOwners'){ const mode=(document.getElementById('sec-people-mode')||{}).value;
+      if(mode==='all') everyone=true;
       if(mode==='custom'){ const sel=Array.from(document.querySelectorAll('#secPeopleList input.sec-person:checked')).map(c=>c.value); people=sel.length?sel:null; } }
     if(!m.sections) m.sections=[];
     if(sid){ const sec=m.sections.find(s=>s.id===sid); if(sec){ sec.title=title; sec.type=type;
       if(quarterId===null) delete sec.quarterId; else sec.quarterId=quarterId;
       if(taskFilter===null) delete sec.taskFilter; else sec.taskFilter=taskFilter;
-      if(people===null) delete sec.people; else sec.people=people; } }
+      if(people===null) delete sec.people; else sec.people=people;
+      if(everyone) sec.everyone=true; else delete sec.everyone; } }
     else { const sec={id:'s'+Date.now().toString(36), type, title};
       if(quarterId!==null) sec.quarterId=quarterId; if(taskFilter!==null) sec.taskFilter=taskFilter;
-      if(people!==null) sec.people=people; m.sections.push(sec); }
+      if(people!==null) sec.people=people; if(everyone) sec.everyone=true; m.sections.push(sec); }
     saveMtgLocal(); dbUpsertMtg(m); closeAddSection(); renderMeetingView(); }
   function deleteSection(sid){ const m=mtgsStore.find(x=>x.id===curMtgId); if(!m) return;
     confirmModal('Remove this section from the meeting?', ()=>{ m.sections=(m.sections||[]).filter(s=>s.id!==sid); saveMtgLocal(); dbUpsertMtg(m);
