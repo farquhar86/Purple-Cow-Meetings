@@ -673,6 +673,7 @@
   .mx-src.sf{background:#e0edff;color:#1a63c4;}
   .mx-src.connect{background:#ffe9d6;color:#b8641a;}
   .mx-src.calc{background:#e2f3e8;color:#1d7a4c;}
+  .mx-src.hid{background:#ececec;color:#555;}
   .mx-calcfoot{color:#1d7a4c;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .mx-calcrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid var(--purple-light);background:var(--lilac);border-radius:10px;padding:9px 11px;}
   .mx-calcrow select{flex:1;min-width:120px;}
@@ -2014,6 +2015,10 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       <span class="tt"><b>Company goal</b><span>Shows on the Company Targets tile at the top of this page, and on meeting scorecards.</span></span>
       <span class="st" id="mxCowState">Off</span>
     </button>
+    <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-weight:600;cursor:pointer;">
+      <input type="checkbox" id="mx-hidden" style="width:auto;margin:3px 0 0;">
+      <span>Hide from the scorecard <span style="font-weight:400;color:var(--muted)">— still feeds calculations and roll-ups, and can still be filled from Salesforce or Claude. Use it for numbers that only exist to calculate others, like Salesforce sales behind Breakage %.</span></span>
+    </label>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:10px;">
       <div style="width:140px;"><label>Quarterly target</label><input type="number" id="mx-goal" step="any" style="width:100%;" oninput="mxRenderLegend()"></div>
       <div style="flex:1;min-width:175px;"><label>Direction</label>
@@ -2024,6 +2029,10 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       </div>
       <div style="width:110px;"><label>Step %</label><input type="number" id="mx-pct" step="any" value="10" style="width:100%;" oninput="mxRenderLegend()"></div>
     </div>
+    <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-weight:600;cursor:pointer;">
+      <input type="checkbox" id="mx-goalactual" style="width:auto;margin:3px 0 0;" onchange="mxRenderLegend()">
+      <span>No target yet? Count every week as on goal <span style="font-weight:400;color:var(--muted)">— until a target is set, the goal is whatever we did (sell 12, the goal was 12). Once a target is typed in, the target is used.</span></span>
+    </label>
     <div id="mxLegend" class="mx-legend"></div>
     <label style="margin-top:14px;display:block;">Targets by quarter <span style="font-weight:400;color:var(--muted)">— set them ahead of time; blank uses the default target above</span></label>
     <div id="mxQuarters" class="mx-qgrid"></div>
@@ -3334,6 +3343,14 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
   }
   async function ensureMetrics(){ await dbLoadMetrics(); renderMetrics(); }
   function metricVisible(m){ return myRole!=='team' || (m.owner||'')===myEmail; }
+  /* A hidden metric is a behind-the-scenes number (e.g. Salesforce sales used as the
+     breakage denominator). It still feeds calculations and roll-ups, and the connector
+     still fills it, but it stays off the scorecard, Company Targets, meetings and the
+     home page. Editors can show hidden metrics on the Metrics page to edit them. */
+  let mxShowHidden=false;
+  function metricShown(m){ return metricVisible(m) && !(m && m.hidden); }
+  function metricOnBoard(m){ return metricVisible(m) && (!(m && m.hidden) || mxShowHidden); }
+  function toggleShowHidden(){ mxShowHidden=!mxShowHidden; renderMetrics(); }
   function canEditMetric(m){ return (myRole!=='team' || (m.owner||'')===myEmail); }
   /* a calculated number is worked out, not typed — the cell shows the result */
   function canTypeMetric(m){ return canEditMetric(m) && !isCalc(m) && !isRollup(m); }
@@ -3356,7 +3373,8 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
   function metricSrcBadge(m){ return m.source==='salesforce'?'<span class="mx-src sf">SF</span>'
     :(m.source==='connect'?'<span class="mx-src connect">CONNECT</span>'
     :(isCalc(m)?'<span class="mx-src calc" title="'+esc(calcLabel(m))+'">CALC</span>'
-    :(isRollup(m)?'<span class="mx-src roll" title="'+esc(rollupLabel(m))+'">ROLL-UP · '+rollupKids(m).length+'</span>':''))); }
+    :(isRollup(m)?'<span class="mx-src roll" title="'+esc(rollupLabel(m))+'">ROLL-UP · '+rollupKids(m).length+'</span>':'')))
+    +(m.hidden?'<span class="mx-src hid" title="Hidden from the scorecard; still used in calculations and roll-ups">HIDDEN</span>':''); }
   /* week columns — start day is configurable, defaults to Sunday */
   let weekStartDay=0;
   /* The company week runs Sunday to Saturday for everyone. It used to be a per-browser setting,
@@ -3546,9 +3564,17 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
      A balance that climbs (customers, subscribers) gets a MILESTONE: start at 2,000,
      aim for 2,500 by quarter-end, so week 1 owes 2,038 and week 13 owes 2,500.
      Dividing the target by 13 is only right for something you rack up weekly. */
+  /* "No target yet, count it as on goal": the goal is the week's own number, so a
+     metric with no target shows On target instead of No goal yet (sold 12, goal 12). */
+  function goalFromActualFor(m,date){
+    if(!m || !m.goalFromActual || !date) return '';
+    const s=alignWeekStart(date), e=new Date(s.getFullYear(),s.getMonth(),s.getDate()+6);
+    const cv=cellValue(m,{ key:wkKey(s), start:s, end:e });
+    return (cv.eff===null||cv.eff===undefined||isNaN(cv.eff)) ? '' : Number(cv.eff);
+  }
   function effectiveGoal(m,date){
     const base=goalForDate(m,date);
-    if(base===''||base===null||base===undefined||isNaN(Number(base))) return '';
+    if(base===''||base===null||base===undefined||isNaN(Number(base))) return goalFromActualFor(m,date);
     const G=Number(base);
     const qk=weekQuarter(date);
     if(cgClimbs(m)){
@@ -3568,11 +3594,12 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     if(goal===''||goal===undefined||goal===null||isNaN(g)) return null;
     return (m.direction==='lower') ? { great:g*(1-p), good:g, warn:g*(1+p) } : { great:g*(1+p), good:g, warn:g*(1-p) }; }
   function tierOfGoal(m,v,goal){ const b=tierBandsGoal(m,goal); if(!b||isNaN(v)) return '';
+    if(m && m.goalFromActual && Number(v)===Number(goal)) return 'good';
     if(m.direction==='lower'){ if(v<=b.great) return 'great'; if(v<=b.good) return 'good'; if(v<=b.warn) return 'warn'; return 'bad'; }
     if(v>=b.great) return 'great'; if(v>=b.good) return 'good'; if(v>=b.warn) return 'warn'; return 'bad'; }
   function tierBands(m){ return tierBandsGoal(m,m.goal); }
   function tierOf(m,v){ return tierOfGoal(m,v,m.goal); }
-  function goalLabel(m){ const g=goalForDate(m,new Date()); if(g===''||g===undefined||g===null) return '—';
+  function goalLabel(m){ const g=goalForDate(m,new Date()); if(g===''||g===undefined||g===null) return m.goalFromActual?'<span class="mx-per">= what we did</span><div class="mx-pace">on goal until a target is set</div>':'—';
     const op=(m.direction==='lower'?'≤ ':'≥ ');
     if(m.goalKind==='cumulative'){
       /* only an ENTERED start counts here: a running total legitimately starts at
@@ -3634,7 +3661,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       + '<div class="lg-row"><span class="lg-sw" style="background:'+TIER_COLORS.bad+'"></span><span class="lg-op">'+(low?'>':'<')+'</span><span class="lg-num">'+fmtVal(m,b.warn)+'</span><span class="lg-lab">Missed</span></div>';
   }
   const TIER_LABEL={great:'Smashed it',good:'On target',warn:'Just off',bad:'Missed'};
-  function goalLabelShort(m){ const g=goalForDate(m,new Date()); if(g===''||g===undefined||g===null) return 'No goal set';
+  function goalLabelShort(m){ const g=goalForDate(m,new Date()); if(g===''||g===undefined||g===null) return m.goalFromActual?'On goal until a target is set':'No goal set';
     const wk=effectiveGoal(m,new Date());
     if(cgClimbs(m)) return '≥ '+fmtTgt(m,wk)+' by week '+weekIndexInQuarter(new Date());
     return (m.direction==='lower'?'≤ ':'≥ ')+fmtTgt(m,wk)+' / week'; }
@@ -3747,7 +3774,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     return rollCardHtml(m,lastW,thisW,depth||0);
   }
   function rollCardHtml(m,lastW,thisW,depth){
-    const kids=rollupKids(m).filter(metricVisible);
+    const kids=rollupKids(m).filter(metricOnBoard);
     const cvT=cellValue(m,colFor(thisW)), cvL=cellValue(m,colFor(lastW));
     const gT=effectiveGoal(m,thisW);
     const hasT=cvT.eff!==null&&!isNaN(cvT.eff), hasL=cvL.eff!==null&&!isNaN(cvL.eff);
@@ -3952,7 +3979,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
   }
   function renderCompanyTargets(){
     const box=document.getElementById('companyTargets'); if(!box) return;
-    const list=metricsStore.filter(metricVisible); list.forEach(normalizeMetric);
+    const list=metricsStore.filter(metricShown); list.forEach(normalizeMetric);
     const co=list.filter(m=>m.company);
     if(!co.length){ box.innerHTML = canCreate()
       ? '<div class="cg-empty">🐄 No company goals yet. Open a metric and press the purple cow to put it on the Company Targets tile.</div>' : ''; return; }
@@ -4019,7 +4046,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
   function renderMetrics(){
     renderCompanyTargets();
     const wrap=document.getElementById('metricsWrap'); if(!wrap) return;
-    const all=metricsStore.filter(metricVisible);
+    const all=metricsStore.filter(metricOnBoard);
     if(!all.length){ wrap.innerHTML='<div class="mx-empty">'+(canCreate()?'No metrics yet — click <b>➕ New metric</b> to add your first one.':'No metrics are assigned to you yet.')+'</div>'; return; }
     all.forEach(normalizeMetric);
     /* a channel shows inside its roll-up, not as a loose card as well */
@@ -4031,7 +4058,9 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     const hasRolls=list.some(isRollup) && mxGroupMode!=='trends';
     const rollBtns = hasRolls ? '<span style="flex:1"></span><button class="btn ghost sm" onclick="setAllRolls(true)">Expand roll-ups</button><button class="btn ghost sm" onclick="setAllRolls(false)">Collapse roll-ups</button>' : '';
     const trendBtn = canSeeTrends() ? gbtn('trends','📊 Trends') : '';
-    const toggle='<div style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;align-items:center;">'+gbtn('func','By function')+gbtn('owner','By owner')+gbtn('all','All together')+trendBtn+rollBtns+'</div>';
+    const nHidden=metricsStore.filter(x=>x && x.hidden && metricVisible(x)).length;
+    const hidBtn = (nHidden && mxGroupMode!=='trends') ? '<button class="btn '+(mxShowHidden?'':'ghost')+' sm" onclick="toggleShowHidden()" title="Hidden metrics feed calculations and roll-ups but stay off the scorecard">'+(mxShowHidden?'Hide':'Show')+' hidden ('+nHidden+')</button>' : '';
+    const toggle='<div style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;align-items:center;">'+gbtn('func','By function')+gbtn('owner','By owner')+gbtn('all','All together')+trendBtn+hidBtn+rollBtns+'</div>';
     if(mxGroupMode==='trends'){
       let h; _wvc={};
       try{ h=trendsHtml(); }
@@ -4966,6 +4995,8 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     const x1=document.getElementById('mx-calc-x100'); if(x1) x1.checked=!!mc.x100;
     document.getElementById('mx-company').checked = editing ? !!m.company : false;
     mxSyncCowBtn();
+    { const h=document.getElementById('mx-hidden'); if(h) h.checked = editing ? !!m.hidden : false; }
+    { const ga=document.getElementById('mx-goalactual'); if(ga) ga.checked = editing ? !!m.goalFromActual : false; }
     mxFillDeptSelect(editing?(m.dept||''):'');
     mxSyncSubs(editing?(m.sub||''):'');
     set('mx-goal', (editing && m.goal!==undefined && m.goal!==null)?m.goal:'');
@@ -5241,6 +5272,8 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       cumEntry:document.getElementById('mx-cumentry').value||'weekly',
       levelMode:(document.getElementById('mx-levelmode')||{}).value||'hold',
       company:document.getElementById('mx-company').checked,
+      hidden:!!(document.getElementById('mx-hidden')||{}).checked,
+      goalFromActual:!!(document.getElementById('mx-goalactual')||{}).checked,
       dept:document.getElementById('mx-dept').value||'',
       sub:document.getElementById('mx-sub').value||'',
       goal: gv===''?'':Number(gv),
@@ -6295,10 +6328,10 @@ Herd Life`;
     const mtg = mtgsStore.find(x=>x.id===curMtgId);
     const scope = mtgScopeEmails(mtg);
     let list = custom
-      ? ids.map(id=>metricsStore.find(m=>m.id===id)).filter(Boolean).filter(metricVisible)
-      : metricsStore.filter(metricVisible).filter(m=>m.company);
+      ? ids.map(id=>metricsStore.find(m=>m.id===id)).filter(Boolean).filter(metricShown)
+      : metricsStore.filter(metricShown).filter(m=>m.company);
     if(scope!==null && !custom) list = list.concat(
-      metricsStore.filter(metricVisible).filter(m=>!m.company && mtgInScope(scope,m.owner)));
+      metricsStore.filter(metricShown).filter(m=>!m.company && mtgInScope(scope,m.owner)));
     if(sec && Array.isArray(sec.metricOrder) && sec.metricOrder.length){
       const ord=sec.metricOrder; const pos=m=>{ const k=ord.indexOf(m.id); return k<0?1e9:k; };
       list=list.slice().sort((a,b)=>pos(a)-pos(b));
@@ -6382,7 +6415,7 @@ Herd Life`;
     const attendeeSet=new Set((m.attendees||[]).map(e=>String(e).toLowerCase()));
     /* anyone here owns it, OR it sits in a function you own (Mark owns TPIA NPS,
        but it's in your function, so you can put it on this meeting) */
-    const list=metricsStore.filter(metricVisible).filter(mm=>{ const oe=String(resolvePerson(mm.owner||'')).toLowerCase();
+    const list=metricsStore.filter(metricShown).filter(mm=>{ const oe=String(resolvePerson(mm.owner||'')).toLowerCase();
       return (oe && attendeeSet.has(oe)) || sameEmail(fnOwner(mm.dept),myEmail) || chosen.has(mm.id); }).slice().sort((a,b)=>
       String(pmName(resolvePerson(a.owner))).toLowerCase().localeCompare(String(pmName(resolvePerson(b.owner))).toLowerCase())
       || String(a.name||'').toLowerCase().localeCompare(String(b.name||'').toLowerCase()));
@@ -8105,7 +8138,7 @@ Herd Life`;
       +'<span class="gw">'+esc(String(g.when||'').replace(/^🎯\s*by\s*/i,''))+'</span></li>').join('');
     let foot='';
     try{
-      const herd=cgHerdMetric(metricsStore.filter(metricVisible));
+      const herd=cgHerdMetric(metricsStore.filter(metricShown));
       if(herd){ const r=mxRangeFor('q',''); const now=cgLatestAt(herd,r.end); const G=goalForDate(herd,r.end);
         const b=cgBaseline(herd,r);
         if(now!==null && b!==null && !(G===''||G===null||isNaN(Number(G))) && Number(G)>b){
@@ -8127,7 +8160,7 @@ Herd Life`;
   /* ---- your metrics, week / month / quarter ---- */
   function renderHomeMetrics(){
     const box=document.getElementById('homeMetrics'); if(!box) return;
-    const mine=metricsStore.filter(metricVisible).filter(m=>sameEmail(m.owner,myEmail));
+    const mine=metricsStore.filter(metricShown).filter(m=>sameEmail(m.owner,myEmail));
     mine.forEach(normalizeMetric);
     const mon=mxRangeFor('mtd','').short;
     let body;
