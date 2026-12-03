@@ -4040,6 +4040,20 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     const cs=rateGoalCounts(R,date,depth); if(!cs) return '';
     const den=rateDenom(R,alignWeekStart(date)); if(!den || !den.v) return '';
     return cs.reduce((s,x)=>s+x.c,0)/den.v*rateMult(R); }
+  /* any run of weeks (the Company Targets week / MTD / quarter): the goal counts over the volume,
+     the same way the window's actual is worked out (a balance: the one going into the window) */
+  function rateGoalWindow(R,r){
+    const ws=(r.keys||[]).slice().sort((a,b)=>a-b); if(!ws.length) return null;
+    const bb=calcBalanceB(R); let s=0, d=0, any=false, rolled=false;
+    ws.forEach(w=>{ const den=rateDenom(R,w); if(!den || !den.v) return;
+      const cs=rateGoalCounts(R,w); let c;
+      if(cs){ c=cs.reduce((a,x)=>a+x.c,0); rolled=true; }
+      else { const og=rateOwnGoal(R,w); if(!hasGoalVal(og)) return; c=Number(og)/rateMult(R)*den.v; }
+      if(!bb) d+=den.v;
+      s+=c; any=true; });
+    if(bb && any){ const v=balanceBefore(bb,ws[0]); d=hasGoalVal(v)?Number(v):0; }
+    if(!any || !rolled || !d) return null;
+    return s/d*rateMult(R); }
   /* a quarter: the quarter's goal counts over the quarter's volume (for a balance like the herd,
      the balance going into the quarter, the same way the quarter's actual is worked out) */
   /* the metric's own target for a week, ignoring the roll-up (for weeks the parts can't cover) */
@@ -4400,6 +4414,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
   /* The number to beat over this window, already pro-rated — so the target on
      screen and the one deciding red or green are the same figure. */
   function cgTarget(m,r){
+    if(rateGoalOn(m) && !r.future){ const rw=rateGoalWindow(m,r); if(rw!==null) return rw; }
     const base=goalForQuarter(m, r.qk||weekQuarter(r.end));
     if(base===''||base===null||base===undefined||isNaN(Number(base))) return null;
     const G=Number(base);
@@ -4416,12 +4431,13 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
   function cgRound(m,v){
     if(v===null||v===undefined||isNaN(Number(v))) return null;
     const n=Number(v);
+    if(m && m.unit!=='percent' && m.calc && m.calc.x100) return Math.abs(n)<1 ? Math.round(n*100)/100 : Math.round(n*10)/10;
     return (m&&m.unit==='percent') ? Math.round(n*10)/10 : Math.round(n);
   }
   function cgFmt(m,v,signed){
     const n=cgRound(m,v);
     if(n===null) return '—';
-    if(!signed) return fmtVal(m,n);
+    if(!signed) return fmtVal(m,n)+rateSuffix(m);
     return (n<0?'−':'+')+fmtVal(m,Math.abs(n));
   }
   function cgHerdMetric(list){
@@ -4492,15 +4508,24 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
         /* a herd that rolls up from wireline and wireless shows each one's gain in its own colour */
         let fillHtml='<div class="cg-fill" style="width:'+(p*100)+'%"></div>', legendHtml='';
         const lobKids=(!mxClassic && isRollup(herd))?rollupKids(herd).filter(k=>LOB[lobOf(k)]):[];
-        if(lobKids.length){ const segs=[];
-          lobKids.forEach(k=>{ let ks=metricStart(k,qk); if(ks===null) ks=cgLatestAt(k,runStart); const kc=cgLatestAt(k,runEnd);
-            if(ks===null||kc===null) return; segs.push({k, gain:kc-ks}); });
+        /* or: a herd counted as one number, with a hidden slice of it tagged wireless that "shows under" it
+           (the mobile subscriptions inside the herd count). The rest of the gain is the other line of business. */
+        const slices=(!mxClassic && !lobKids.length)?metricsStore.filter(x=>x && x.id!=='fnconfig' && x.id!==herd.id && x.showUnder===herd.id && LOB[lobOf(x)]):[];
+        if(lobKids.length || slices.length){ const segs=[];
+          const gainOf=k=>{ let ks=metricStart(k,qk); if(ks===null) ks=cgLatestAt(k,runStart); const kc=cgLatestAt(k,runEnd);
+            return (ks===null||kc===null) ? null : kc-ks; };
+          lobKids.forEach(k=>{ const g=gainOf(k); if(g===null) return; segs.push({k, lob:lobOf(k), name:k.name, gain:g}); });
+          if(slices.length){ let sum=0; const ss=[];
+            slices.forEach(k=>{ const g=gainOf(k); if(g===null) return; ss.push({k, lob:lobOf(k), name:k.name, gain:g}); sum+=g; });
+            const rest=Object.keys(LOB).filter(l=>!ss.some(x=>x.lob===l));
+            if(ss.length && rest.length===1) segs.push({k:herd, lob:rest[0], name:LOB[rest[0]].label+' (the rest of '+herd.name+')', gain:(cur-startVal)-sum}, ...ss);
+            segs.sort((a,b)=>Object.keys(LOB).indexOf(a.lob)-Object.keys(LOB).indexOf(b.lob)); }
           /* the fill always ends where the cow is; each side gets its share of the herd's gain */
           const up=segs.reduce((a,sg)=>a+Math.max(0,sg.gain),0); let acc=0;
           segs.forEach(sg=>{ sg.w = up>0 ? p*Math.max(0,sg.gain)/up : 0; sg.left=acc; acc+=sg.w; });
           if(segs.length && up>0){
-            fillHtml=segs.map((sg,i)=>'<div class="cg-fill cg-seg'+(i===0?' first':'')+'" style="left:'+(sg.left*100)+'%;width:'+(sg.w*100)+'%;background:'+LOB[lobOf(sg.k)].color+'" title="'+esc(sg.k.name)+' '+(sg.gain<0?'−':'+')+esc(fmtVal(sg.k,Math.abs(sg.gain)))+' this quarter"></div>').join('');
-            legendHtml='<div class="cg-legend">'+segs.map(sg=>'<span><i style="background:'+LOB[lobOf(sg.k)].color+'"></i>'+esc(LOB[lobOf(sg.k)].label)+' '+(sg.gain<0?'−':'+')+esc(fmtVal(sg.k,Math.abs(sg.gain)))+' this quarter</span>').join('')+'</div>';
+            fillHtml=segs.map((sg,i)=>'<div class="cg-fill cg-seg'+(i===0?' first':'')+'" style="left:'+(sg.left*100)+'%;width:'+(sg.w*100)+'%;background:'+LOB[sg.lob].color+'" title="'+esc(sg.name)+' '+(sg.gain<0?'−':'+')+esc(fmtVal(herd,Math.abs(sg.gain)))+' this quarter"></div>').join('');
+            legendHtml='<div class="cg-legend">'+segs.map(sg=>'<span><i style="background:'+LOB[sg.lob].color+'"></i>'+esc(LOB[sg.lob].label)+' '+(sg.gain<0?'−':'+')+esc(fmtVal(herd,Math.abs(sg.gain)))+' this quarter</span>').join('')+'</div>';
           } }
         trackHtml='<div class="cg-cowwrap"><div class="cg-track">'
           +fillHtml
