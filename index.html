@@ -2095,6 +2095,10 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
         <input type="checkbox" id="mx-ratecard" style="width:auto;margin:3px 0 0;">
         <span>Show as a rate card <span style="font-weight:400;color:var(--muted)">— the % leads with its goal, the count and its goal sit under it, and each line of business gets its own % and count. For churn and breakage, where the top number is a roll-up.</span></span>
       </label>
+      <label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px;font-weight:600;cursor:pointer;">
+        <input type="checkbox" id="mx-rategoal" style="width:auto;margin:3px 0 0;">
+        <span>Goal comes from the lines of business <span style="font-weight:400;color:var(--muted)">(rate cards only). Each line of business's % goal on the volume it actually had, added up. A part with no target yet counts what it did, so this reads on goal until real goals go in. Used in place of this metric's own target.</span></span>
+      </label>
     </div>
     <div id="mx-srcref-wrap" style="display:none;margin-top:10px;">
       <label id="mx-srcref-label">Source</label>
@@ -3688,6 +3692,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
   function weeksInQuarter(qk){ return quarterWeeks(qk).length||WEEKS_PER_QUARTER; }
   function goalForQuarter(m,qk,depth){
     if(goalSumOn(m) && (depth||0)<4){ const sg=goalSumQuarter(m,qk,depth); if(hasGoalVal(sg)) return sg; }
+    if(rateGoalOn(m) && (depth||0)<4){ const rq=rateGoalQuarter(m,qk,depth); if(hasGoalVal(rq)) return rq; }
     const qg=m.quarterGoals||{}; const v=qg[qk];
     if(v!==undefined && v!==null && v!=='') return Number(v);
     return (m.goal===''||m.goal===undefined||m.goal===null)?'':Number(m.goal); }
@@ -3717,6 +3722,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
   }
   function effectiveGoal(m,date,depth){
     if(goalSumOn(m) && (depth||0)<4){ const sg=goalSumWeek(m,date,depth); if(hasGoalVal(sg)) return sg; }
+    if(rateGoalOn(m) && (depth||0)<4){ const rg=rateGoalWeek(m,date,depth); if(hasGoalVal(rg)) return rg; }
     const base=goalForDate(m,date);
     if(base===''||base===null||base===undefined||isNaN(Number(base))) return goalFromActualFor(m,date);
     const G=Number(base);
@@ -3738,7 +3744,8 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     if(goal===''||goal===undefined||goal===null||isNaN(g)) return null;
     return (m.direction==='lower') ? { great:g*(1-p), good:g, warn:g*(1+p) } : { great:g*(1+p), good:g, warn:g*(1-p) }; }
   function tierOfGoal(m,v,goal){ const b=tierBandsGoal(m,goal); if(!b||isNaN(v)) return '';
-    if(m && m.goalFromActual && Number(v)===Number(goal)) return 'good';
+    { const G=Number(goal); if(v!==G && Math.abs(v-G)<=1e-9*Math.max(1,Math.abs(G))) v=G; }   /* rounding noise */
+    if(m && (m.goalFromActual || rateGoalOn(m)) && Number(v)===Number(goal)) return 'good';
     if(m.direction==='lower'){ if(v<=b.great) return 'great'; if(v<=b.good) return 'good'; if(v<=b.warn) return 'warn'; return 'bad'; }
     if(v>=b.great) return 'great'; if(v>=b.good) return 'good'; if(v>=b.warn) return 'warn'; return 'bad'; }
   function tierBands(m){ return tierBandsGoal(m,m.goal); }
@@ -4011,10 +4018,54 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     return any?s:'';
   }
 
+  /* ---- rate goal from the lines of business (rate cards): each part's % goal applied to the volume
+     that part actually had, added up, over the overall volume. A part with no target yet counts what
+     it did, so the overall reads on goal until real goals go in, then works them out on its own.
+     Wireline 10% of 500 sales + wireless 2% of 800 lines = 66 of 1,326 sales = 5.0%. ---- */
+  function rateGoalOn(R){ return !!(R && R.rateGoal && R.rateCard && isCalc(R) && (R.calc.op||'div')==='div'); }
+  function rateMult(m){ return (m && m.calc && m.calc.x100) ? 100 : 1; }
+  function rateParts(R){ const N=metricsStore.find(x=>x.id===R.calc.a); if(!N || !isRollup(N)) return [];
+    return rollupKids(N).map(K=>({ K:K, RK:rateFor(K,R) })); }
+  /* the count a part should land at that week: its % goal on the volume it actually had */
+  function ratePartGoalCount(RK,date,depth){
+    const w=alignWeekStart(date); const g=effectiveGoal(RK,w,(depth||0)+1); const den=rateDenom(RK,w);
+    if(!hasGoalVal(g) || !den || den.v===null) return '';
+    return Number(g)/rateMult(RK)*den.v; }
+  function rateGoalCounts(R,date,depth){
+    const parts=rateParts(R); if(!parts.length || parts.some(p=>!p.RK)) return null;
+    const out=[];
+    for(const p of parts){ const c=ratePartGoalCount(p.RK,date,depth); if(!hasGoalVal(c)) return null; out.push({ K:p.K, RK:p.RK, c:c }); }
+    return out; }
+  function rateGoalWeek(R,date,depth){
+    const cs=rateGoalCounts(R,date,depth); if(!cs) return '';
+    const den=rateDenom(R,alignWeekStart(date)); if(!den || !den.v) return '';
+    return cs.reduce((s,x)=>s+x.c,0)/den.v*rateMult(R); }
+  /* a quarter: the quarter's goal counts over the quarter's volume (for a balance like the herd,
+     the balance going into the quarter, the same way the quarter's actual is worked out) */
+  /* the metric's own target for a week, ignoring the roll-up (for weeks the parts can't cover) */
+  function rateOwnGoal(R,date){ const qk=weekQuarter(date), qg=R.quarterGoals||{}; let v=qg[qk];
+    if(v===undefined||v===null||v==='') v=R.goal;
+    if(!hasGoalVal(v)) return '';
+    return Number(v)*goalScale(R,qk); }
+  function rateGoalQuarter(R,qk,depth){
+    const today=new Date(), bb=calcBalanceB(R), ws=quarterWeeks(qk); let s=0, d=0, n=0, any=false, rolled=false;
+    ws.forEach(w=>{ if(w>today) return; const den=rateDenom(R,w); if(!den || !den.v) return;
+      const cs=rateGoalCounts(R,w,depth); let c;
+      if(cs){ c=cs.reduce((a,x)=>a+x.c,0); rolled=true; }
+      else { const og=rateOwnGoal(R,w); if(!hasGoalVal(og)) return; c=Number(og)/rateMult(R)*den.v; }   /* weeks before the parts had numbers */
+      if(!bb) d+=den.v;
+      s+=c; n++; any=true; });
+    if(bb && any && ws.length){ const v=balanceBefore(bb,ws[0]); d=hasGoalVal(v)?Number(v):0; }
+    if(!any || !rolled || !d) return '';
+    /* a quarter target (÷ 13 a week) is for the whole quarter, so carry the weeks so far to 13;
+       a rate that holds every week is already a rate */
+    const full=(R.goalKind==='level') ? 1 : weeksInQuarter(qk)/n;
+    return s/d*rateMult(R)*full; }
+
   /* ---- "shows under": display only. A number that belongs to another one without adding to it
      (TV subs under wireline relationships, mobile lines under wireless relationships) ---- */
   function underOf(m){ if(!m) return []; return metricsStore.filter(x=>x && x.id!=='fnconfig' && x.showUnder===m.id && x.id!==m.id && metricOnBoard(x)); }
-  function hasOwnGoal(m,d){ return hasGoalVal(goalForDate(m,d)) || !!m.goalFromActual || goalSumOn(m); }
+  function hasOwnGoal(m,d){ return hasGoalVal(goalForDate(m,d)) || !!m.goalFromActual || goalSumOn(m) || rateGoalOn(m); }
   function underTileHtml(u,host,lastW,thisW){
     const cT=colFor(thisW), cL=colFor(lastW);
     const v=effNum(u,cT), l=effNum(u,cL), hv=effNum(host,cT);
@@ -4190,17 +4241,19 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     const title=String(R.name||'').replace(/\s*%\s*$/,'')||R.name;
     const coBadge=R.company?' <span title="Company goal — on the Company Targets tile and meeting scorecards">🐄</span>':'';
     const kids=(N && isRollup(N)) ? rollupKids(N) : [];
+    const gc=rateGoalOn(R) ? rateGoalCounts(R,thisW) : null;   /* goal counts worked out from the % goals */
     let cnt='';
-    if(N){ const nv=effNum(N,cT), ng=effectiveGoal(N,thisW);
+    if(N){ const nv=effNum(N,cT), ng=gc ? gc.reduce((s,x)=>s+x.c,0) : effectiveGoal(N,thisW);
       const nIn = canTypeMetric(N) ? numInput(N,thisW,'rt-in') : '<b>'+(nv===null?'—':esc(fmtVal(N,nv)))+'</b>';
       cnt='<div class="rt-cnt">'+nIn+' '+esc(N.name)+' <span class="rt-mut">/ '+(hasGoalVal(ng)?esc(fmtTgt(N,ng))+' goal':'no goal yet')
-        +(goalSumOn(N)&&kids.length?' · '+esc(kids.map(k=>lobOf(k)?LOB[lobOf(k)].label.toLowerCase():k.name).join(' + ')):'')+'</span></div>'; }
+        +((goalSumOn(N)||gc)&&kids.length?' · '+esc(kids.map(k=>lobOf(k)?LOB[lobOf(k)].label.toLowerCase():k.name).join(' + ')):'')+'</span></div>'; }
     const main='<div class="rt-main"><div class="rt-top"><span class="rt-numwrap"><span class="rt-num">'+esc(fmtRate(R,rv))+'</span>'
       +'<span class="sc-goalunit">/ '+(hasGoalVal(rg)?esc(fmtRateTgt(R,rg))+' goal':'no goal yet')+'</span></span>'
       +'<span class="sc-tier" style="background:'+color+'">'+(rv!==null?(TIER_LABEL[tier]||'No goal yet'):'This week')+'</span></div>'
-      +cnt+'<div class="rt-note">ƒ '+esc(calcLabel(R))+'</div></div>';
+      +cnt+'<div class="rt-note">ƒ '+esc(calcLabel(R))+(gc?' · goal built from each line of business':'')+'</div></div>';
     const boxes=kids.map(K=>{ const RK=rateFor(K,R); const lb=lobOf(K)||(RK?lobOf(RK):''); const L=LOB[lb];
-      const kv=effNum(K,cT), kg=effectiveGoal(K,thisW);
+      const pg=gc ? (gc.find(x=>x.K.id===K.id)||{}).c : '';
+      const kv=effNum(K,cT), kg=hasGoalVal(pg) ? pg : effectiveGoal(K,thisW);
       const rkv=RK?effNum(RK,cT):null, rkg=RK?effectiveGoal(RK,thisW):'';
       const den=RK?rateDenom(RK,thisW):null;
       const kIn = canTypeMetric(K) ? numInput(K,thisW,'rt-in') : '<b>'+(kv===null?'—':esc(fmtVal(K,kv)))+'</b>';
@@ -5445,6 +5498,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     set('mx-lob', editing?(m.lob||''):'');
     { const sp=document.getElementById('mx-showper'); if(sp) sp.checked = editing ? !!m.showPer : false; }
     { const rc=document.getElementById('mx-ratecard'); if(rc) rc.checked = editing ? !!m.rateCard : false; }
+    { const rg=document.getElementById('mx-rategoal'); if(rg) rg.checked = editing ? !!m.rateGoal : false; }
     { const gs=document.getElementById('mx-goalsum'); if(gs) gs.checked = editing ? !!m.goalSum : false; }
     mxFillUnderPicker(editing?m:null); mxFillChannelPicker(editing?m:null);
     mxFillDeptSelect(editing?(m.dept||''):'');
@@ -5759,6 +5813,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       showPer:!!(document.getElementById('mx-showper')||{}).checked,
       channelOf:(function(){ const v=(document.getElementById('mx-channelof')||{}).value||''; return (v && v!==id)?v:''; })(),
       rateCard:(source==='calc') && !!(document.getElementById('mx-ratecard')||{}).checked,
+      rateGoal:(source==='calc') && !!(document.getElementById('mx-ratecard')||{}).checked && !!(document.getElementById('mx-rategoal')||{}).checked,
       goalSum:(source==='rollup') && !!(document.getElementById('mx-goalsum')||{}).checked,
       dept:document.getElementById('mx-dept').value||'',
       sub:document.getElementById('mx-sub').value||'',
