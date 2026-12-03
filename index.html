@@ -1014,6 +1014,7 @@
   .mtg-prigroup-hd img,.mtg-prigroup-hd .tm-initials{width:24px;height:24px;border-radius:50%;}
   .mtg-prigroup-hd .nm{font-weight:700;font-size:.86rem;color:var(--heading);}
   .mtg-prigroup-hd .cnt{margin-left:auto;font-size:.72rem;font-weight:700;color:var(--muted);background:var(--lilac);border-radius:999px;padding:1px 9px;}
+  .mtg-prigroup-hd .rolled{font-size:.7rem;font-weight:600;color:var(--muted);border:1px dashed var(--line);border-radius:999px;padding:1px 8px;}
   .mx-grip{cursor:grab;color:var(--muted);margin-right:6px;font-size:.85rem;flex:none;user-select:none;}
   .mx-grip:hover{color:var(--purple);}
   .mx-grip:active{cursor:grabbing;}
@@ -6484,12 +6485,26 @@ Herd Life`;
       const src=(secs.some(s=>s.id===sec.sourceSection) && sec.sourceSection)
         || ((secs.find(s=>s.type==='priorities')||{}).id)
         || 'today';
-      // pull from the LAST meeting that actually recorded to-dos (the most recent prior date), not literally yesterday
+      // pull from the LAST meeting that actually recorded to-dos (the most recent prior date), not literally yesterday.
+      // Anyone in the meeting who had nothing on that list (they missed it) gets their to-dos from the most
+      // recent meeting before that where they did have some, so their list doesn't come up empty.
       const curKey=instKey();
-      const priorKeys=mtgItems.filter(it=>it.meeting_id===m.id && it.section===src && it.inst && it.inst<curKey).map(it=>it.inst);
-      const lastKey=priorKeys.length ? priorKeys.sort().slice(-1)[0] : null;
-      const rows=lastKey ? mtgItems.filter(it=>it.meeting_id===m.id && it.section===src && it.inst===lastKey).sort((a,b)=>((a.data&&a.data.t)||0)-((b.data&&b.data.t)||0)) : [];
-      body = rows.length ? priGroupsHtml(rows,src,canEdit,false,(canEdit?src:null)) : '<div class="mtg-empty">Nothing carried over from the last meeting.</div>';
+      const prior=mtgItems.filter(it=>it.meeting_id===m.id && it.section===src && it.inst && it.inst<curKey);
+      const lastKey=prior.length ? prior.map(it=>it.inst).sort().slice(-1)[0] : null;
+      const ownerKey=it=>String(resolvePerson(priAssigneeOf(it)||'')).toLowerCase();
+      let rows=lastKey ? prior.filter(it=>it.inst===lastKey) : [];
+      const rolledFrom={};
+      if(lastKey){
+        const had=new Set(rows.map(ownerKey));
+        mtgAttendeeList(m).forEach(e=>{
+          const k=String(resolvePerson(e||'')).toLowerCase(); if(!k || had.has(k)) return;
+          const theirs=prior.filter(it=>ownerKey(it)===k); if(!theirs.length) return;
+          const theirLast=theirs.map(it=>it.inst).sort().slice(-1)[0];
+          rows=rows.concat(theirs.filter(it=>it.inst===theirLast)); rolledFrom[k]=theirLast; had.add(k);
+        });
+      }
+      rows.sort((a,b)=>((a.data&&a.data.t)||0)-((b.data&&b.data.t)||0));
+      body = rows.length ? priGroupsHtml(rows,src,canEdit,false,(canEdit?src:null),rolledFrom) : '<div class="mtg-empty">Nothing carried over from the last meeting.</div>';
     } else if(sec.type==='issues'){
       body = renderIssueBoard(m,sec.id,canEdit);
     } else if(sec.type==='metrics'){
@@ -6585,9 +6600,12 @@ Herd Life`;
   function carryToThisWeek(id, section){ const src=mtgItems.find(x=>x.id===id); if(!src) return;
     const text=(src.data.text||'').trim(); if(!text) return;
     const author=src.data.author||myEmail;
-    const dupe=mtgItems.some(x=>x.meeting_id===curMtgId && x.section===section && x.inst===instKey() && (x.data.text||'')===text && (x.data.author||'')===author);
+    const owner=String(resolvePerson(priAssigneeOf(src)||author)).toLowerCase();
+    const dupe=mtgItems.some(x=>x.meeting_id===curMtgId && x.section===section && x.inst===instKey() && (x.data.text||'')===text && String(resolvePerson(priAssigneeOf(x))).toLowerCase()===owner);
     if(dupe){ showToast('Already on this week’s list'); return; }
-    addItem(section, instKey(), {type:'pri', text:text, done:false, author:author, carriedFrom:id});
+    const data={type:'pri', text:text, done:false, author:author, carriedFrom:id};
+    if(src.data.assignee) data.assignee=src.data.assignee;   // keep it on the same person's list
+    addItem(section, instKey(), data);
     showToast('↪ Added for today'); renderMeetingView(); }
 
   /* ── Copy an answer you already gave in another meeting ────────────────────
@@ -6685,13 +6703,20 @@ Herd Life`;
   /* everyone's entries in the same order everywhere — alphabetical by first name */
   function byContributor(a,b){ const na=String(pmName((a.data&&a.data.author)||'')).toLowerCase(), nb=String(pmName((b.data&&b.data.author)||'')).toLowerCase();
     return na.localeCompare(nb) || (((a.data&&a.data.t)||0)-((b.data&&b.data.t)||0)); }
-  /* group priority items by the person who added them */
-  function priGroupsHtml(rows,section,canEdit,editable,carrySection){
+  /* group last meeting's items by who they belong to (assignee, else whoever added them) — the same
+     grouping as today's list. rolledFrom maps a person to the earlier date their items came from
+     when they had nothing at the last meeting. */
+  function priGroupsHtml(rows,section,canEdit,editable,carrySection,rolledFrom){
     const groups=new Map();
-    rows.slice().sort(byContributor).forEach(it=>{ const a=it.data.author||''; if(!groups.has(a)) groups.set(a,[]); groups.get(a).push(it); });
-    const keys=Array.from(groups.keys()).sort((a,b)=>String(pmName(a)).toLowerCase().localeCompare(String(pmName(b)).toLowerCase()));
-    return keys.map(a=>{ const items=groups.get(a); const total=items.length; const doneN=items.filter(it=>it.data.done).length;
-      return '<div class="mtg-prigroup"><div class="mtg-prigroup-hd">'+avatarHtml(a)+'<span class="nm">'+esc(pmName(a)||'Unassigned')+(a===myEmail?' (you)':'')+'</span>'
+    rows.slice().sort((a,b)=>((a.data&&a.data.t)||0)-((b.data&&b.data.t)||0)).forEach(it=>{ const a=priAssigneeOf(it); const k=String(resolvePerson(a||'')).toLowerCase();
+      if(!groups.has(k)) groups.set(k,{email:a,items:[]}); groups.get(k).items.push(it); });
+    const nameOf=k=>String(pmName(resolvePerson(groups.get(k).email))||'').toLowerCase();
+    const keys=Array.from(groups.keys()).sort((a,b)=>nameOf(a).localeCompare(nameOf(b)));
+    const meK=String(resolvePerson(myEmail||'')).toLowerCase();
+    return keys.map(k=>{ const g=groups.get(k); const items=g.items; const total=items.length; const doneN=items.filter(it=>it.data.done).length;
+      const fd=(rolledFrom&&rolledFrom[k])?parseYMD(rolledFrom[k]):null;
+      return '<div class="mtg-prigroup"><div class="mtg-prigroup-hd">'+avatarHtml(g.email)+'<span class="nm">'+esc(pmName(resolvePerson(g.email))||'Unassigned')+(k===meK?' (you)':'')+'</span>'
+        +(fd?'<span class="rolled" title="Nothing on the last meeting’s list, so these are from '+esc(fmtDue(fd))+'">↩ from '+esc(fmtDue(fd))+'</span>':'')
         +'<span class="cnt">'+doneN+'/'+total+'</span></div>'
         +items.map(it=>priHtml(it,section,canEdit,editable,true,carrySection)).join('')+'</div>';
     }).join('');
