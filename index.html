@@ -506,6 +506,20 @@
   .mx-fn-group .mx-owner-hd{cursor:grab;}
   .mx-fn-group.dragging{opacity:.45;}
   .mx-fn-group.drop-before{box-shadow:0 -3px 0 0 var(--purple);}
+  .sc-cards > [data-mid].card-dragging{opacity:.4;}
+  .sc-cards > [data-mid].card-drop{outline:3px dashed var(--purple);outline-offset:3px;}
+  /* the herd, full width, with the product counts listed across it */
+  .sc-card.sc-herd{grid-column:1/-1;}
+  .hd-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:10px 0 4px;}
+  .hd-tile{border:1px solid var(--line);border-radius:10px;padding:8px 11px;background:var(--bg);cursor:pointer;min-width:0;}
+  .hd-tile:hover{border-color:var(--purple);}
+  .hd-name{font-size:.72rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;}
+  .hd-num{font-size:1.25rem;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink);line-height:1.2;}
+  .hd-unit{font-size:.75rem;font-weight:600;color:var(--muted);margin-left:4px;}
+  .hd-sub{font-size:.72rem;color:var(--muted);}
+  .hd-chg{font-size:.72rem;font-weight:700;color:var(--muted);}
+  .hd-chg.up{color:var(--green);} .hd-chg.down{color:var(--red);}
+  @media (max-width:760px){ .hd-strip{grid-template-columns:repeat(2,minmax(0,1fr));} }
   .mx-fn-group .mx-owner-hd .grip{color:var(--muted);font-size:.9rem;margin-right:2px;cursor:grab;}
   .mx-sub-hd{display:flex;align-items:center;gap:7px;font-size:.78rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:14px 0 8px;}
   .mx-sub-hd::after{content:"";flex:1;height:1px;background:var(--line);}
@@ -3391,7 +3405,8 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     {name:'Customer Care',subs:[]}, {name:'Marketing',subs:[]}, {name:'Product',subs:[]}, {name:'Dev',subs:[]}, {name:'TELUS',subs:[]} ];
   function normalizeFn(o){ const list=(o&&Array.isArray(o.list))?o.list:[];
     return { id:'fnconfig', kind:'fnconfig', name:'fnconfig',
-      list:list.filter(f=>f&&f.name).map(f=>({name:String(f.name), subs:(f.subs||[]).map(String), owner:String(f.owner||'')})) }; }
+      list:list.filter(f=>f&&f.name).map(f=>({name:String(f.name), subs:(f.subs||[]).map(String), owner:String(f.owner||''),
+        cards:Array.isArray(f.cards)?f.cards.map(String):[] })) }; }
   /* who owns the function itself. Separate from who owns each metric inside it:
      Joe owns Growth, Ian still owns Event sales underneath him. */
   function fnOwner(name){ const f=name?fnByName(name):null; return (f&&f.owner)||''; }
@@ -3926,6 +3941,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
   /* any card on the scorecard: a roll-up gets its channels nested inside it */
   function scCardHtml(m,lastW,thisW,depth){
     if(!mxClassic && !(depth||0) && m.rateCard && isCalc(m)) return rateCardHtml(m,lastW,thisW);
+    if(!mxClassic && !(depth||0) && isHerdMetric(m) && !isRollup(m)) return herdCardHtml(m,lastW,thisW);
     if(!mxClassic && isEqRoll(m) && (depth||0)<=1) return eqRollCardHtml(m,lastW,thisW);
     if(!isRollup(m) || (depth||0)>3) return metricCardHtml(m,lastW,thisW);
     return rollCardHtml(m,lastW,thisW,depth||0);
@@ -4604,6 +4620,10 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       const coFirst=(a,b)=>(b.company?1:0)-(a.company?1:0);
       const html=order.map(d=>{ const items=groups.get(d);
         const f=d?fnByName(d):null;
+        /* the order someone dragged the cards into; anything not placed yet keeps company goals first */
+        const pos=id=>{ const i=(f&&f.cards)?f.cards.indexOf(id):-1; return i<0?1e6:i; };
+        const byOrder=(a,b)=>(pos(a.id)-pos(b.id)) || coFirst(a,b);
+        const card=m=>scCardHtml(m,lastW,thisW).replace('<div ','<div data-mid="'+esc(m.id)+'" ');
         const fo=(f&&f.owner)||'';
         /* the face on a section is the FUNCTION's owner. Each metric keeps its own
            owner on its card — Joe owns Growth, Ian owns Event sales inside it. */
@@ -4616,16 +4636,16 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
           : '';
         const subOrder=[]; (f?f.subs:[]).forEach(s=>{ if(subOrder.indexOf(s)<0) subOrder.push(s); });
         items.forEach(m=>{ const s=m.sub||''; if(s && subOrder.indexOf(s)<0) subOrder.push(s); });
-        const noSub=items.filter(m=>!(m.sub||'')).slice().sort(coFirst);
-        let body = noSub.length ? '<div class="sc-cards">'+noSub.map(m=>scCardHtml(m,lastW,thisW)).join('')+'</div>' : '';
-        subOrder.forEach(s=>{ const su=items.filter(m=>(m.sub||'')===s).slice().sort(coFirst); if(!su.length) return;
-          body+='<div class="mx-sub-hd">'+esc(s)+'</div><div class="sc-cards">'+su.map(m=>scCardHtml(m,lastW,thisW)).join('')+'</div>'; });
+        const noSub=items.filter(m=>!(m.sub||'')).slice().sort(byOrder);
+        let body = noSub.length ? '<div class="sc-cards">'+noSub.map(card).join('')+'</div>' : '';
+        subOrder.forEach(s=>{ const su=items.filter(m=>(m.sub||'')===s).slice().sort(byOrder); if(!su.length) return;
+          body+='<div class="mx-sub-hd">'+esc(s)+'</div><div class="sc-cards">'+su.map(card).join('')+'</div>'; });
         return '<div class="mx-owner-group mx-fn-group" data-fn="'+esc(d)+'"><div class="mx-owner-hd" draggable="true" title="Drag to reorder the sections"><span class="grip">⠿</span>'+avs
           +'<span class="nm">'+(d?esc(d):'No function yet')+'</span>'+foLab+'<span class="cnt">'+items.length+'</span></div>'
           + body + '</div>';
       }).join('');
       wrap.innerHTML=toggle+html;
-      enableFnDrag();
+      enableFnDrag(); enableCardDrag();
       return;
     }
     const groups=new Map();
@@ -5432,6 +5452,34 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       + '</div></div>';
     return h;
   }
+  /* the herd's own card on the scorecard: full width, with the product counts listed across it
+     (the same Sunday numbers as the By product panel in its History & graph) */
+  function herdStripHtml(thisW){
+    const V={}; Object.keys(HP_IDS).forEach(k=>{ V[k]=hpVals(k); });
+    const ks=Object.keys(V.internet).sort(); if(!ks.length) return '';
+    const kT=wkKey(thisW); const wk=(V.internet[kT]!==undefined) ? kT : ks.filter(k=>k<=kT).pop()||ks[ks.length-1];
+    const pw=ks.filter(k=>k<wk).pop()||null;
+    const cur=k=>V[k][wk]!==undefined?V[k][wk]:null, prev=k=>(pw&&V[k][pw]!==undefined)?V[k][pw]:null;
+    const chg=(c,p)=>{ if(c===null||p===null) return ''; const d=c-p; if(!d) return '<div class="hd-chg">no change</div>';
+      return '<div class="hd-chg '+(d>0?'up':'down')+'">'+(d>0?'▲ ':'▼ ')+hpFmt(Math.abs(d))+' vs last week</div>'; };
+    const inet=cur('internet'), fib=cur('fibre'), cable=(inet!==null&&fib!==null)?inet-fib:null;
+    const tile=(k,label,unit,sub)=>{ const m=hpMetric(k);
+      return '<div class="hd-tile" title="Open '+esc(m?m.name:label)+'" onclick="event.stopPropagation();'+(m?'openMetricChart(\''+m.id+'\')':'')+'">'
+        +'<div class="hd-name">'+esc(label)+'</div><div class="hd-num">'+hpFmt(cur(k))+'<span class="hd-unit">'+esc(unit)+'</span></div>'
+        +(sub?'<div class="hd-sub">'+sub+'</div>':'')+chg(cur(k),prev(k))+'</div>'; };
+    return '<div class="hd-strip">'
+      + tile('internet','Internet','subs', cable!==null ? 'Cable '+hpFmt(cable)+' · Purple Fibre '+hpFmt(fib) : '')
+      + tile('mobile','Mobile','lines','')
+      + tile('tv','TV','subs','')
+      + tile('phone','Home Phone','subs','')
+      + '</div>';
+  }
+  function herdCardHtml(m,lastW,thisW){
+    let h=metricCardHtml(m,lastW,thisW);
+    const strip=herdStripHtml(thisW); if(!strip) return h;
+    h=h.replace('<div class="sc-card"','<div class="sc-card sc-herd"');
+    return h.replace('<div class="sc-foot">', strip+'<div class="sc-foot">');
+  }
   function openMetricChart(id){
     const m=metricsStore.find(x=>x.id===id); if(!m) return;
     const modal=document.getElementById('chartModal'), scroller=modal.querySelector('.modal');
@@ -5589,6 +5637,32 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
   function delSub(i,j){ const cfg=ensureFnConfig(); const f=cfg.list[i]; if(!f) return; f.subs.splice(j,1); persistFnConfig(); renderFnModal(); }
   /* ----- drag a function section to reorder the page ----- */
   let fnDrag=null;
+  /* drag a card to put it where you want it in its section; the order is saved with the section,
+     so everyone sees the same layout. Inputs, buttons and links still work as normal. */
+  let cardDrag=null;
+  function enableCardDrag(){
+    if(!canCreate()) return;
+    document.querySelectorAll('#metricsWrap .mx-fn-group .sc-cards > [data-mid]').forEach(c=>{ if(c.dataset.cdnd) return; c.dataset.cdnd='1';
+      const grp=c.closest('.mx-fn-group');
+      /* draggable is decided before the press, so set it as the pointer moves over the card */
+      c.draggable=true;
+      c.addEventListener('mouseover',e=>{ c.draggable=!e.target.closest('input,button,a,select,textarea,.mx-tip'); });
+      c.addEventListener('dragstart',e=>{ if(!c.draggable) return; cardDrag={ id:c.getAttribute('data-mid'), fn:grp.getAttribute('data-fn') };
+        e.stopPropagation(); e.dataTransfer.effectAllowed='move'; try{e.dataTransfer.setData('text/plain',cardDrag.id);}catch(_){} setTimeout(()=>c.classList.add('card-dragging'),0); });
+      c.addEventListener('dragend',()=>{ cardDrag=null;
+        document.querySelectorAll('#metricsWrap [data-mid]').forEach(x=>x.classList.remove('card-dragging','card-drop')); });
+      c.addEventListener('dragover',e=>{ if(!cardDrag || cardDrag.fn!==grp.getAttribute('data-fn') || cardDrag.id===c.getAttribute('data-mid')) return;
+        e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect='move'; c.classList.add('card-drop'); });
+      c.addEventListener('dragleave',()=>c.classList.remove('card-drop'));
+      c.addEventListener('drop',e=>{ if(!cardDrag || cardDrag.fn!==grp.getAttribute('data-fn')) return; e.preventDefault(); e.stopPropagation();
+        const ids=Array.from(grp.querySelectorAll('.sc-cards > [data-mid]')).map(x=>x.getAttribute('data-mid'));
+        const from=ids.indexOf(cardDrag.id), target=c.getAttribute('data-mid'); if(from<0 || target===cardDrag.id){ cardDrag=null; return; }
+        ids.splice(from,1); const to=ids.indexOf(target); ids.splice(to<0?ids.length:to,0,cardDrag.id);
+        const d=cardDrag.fn; cardDrag=null; if(!d) return;
+        const cfg=ensureFnConfig(); let f=fnByName(d); if(!f){ f={name:d,subs:[],owner:'',cards:[]}; cfg.list.push(f); }
+        f.cards=ids; persistFnConfig(); renderMetrics(); });
+    });
+  }
   function enableFnDrag(){
     document.querySelectorAll('#metricsWrap .mx-fn-group .mx-owner-hd').forEach(hd=>{ if(hd.dataset.dnd) return; hd.dataset.dnd='1';
       const grp=hd.parentElement;
