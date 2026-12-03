@@ -716,6 +716,7 @@
   .sc-cum2{font-size:.72rem;color:var(--muted);margin-top:3px;}
   /* ---- roll-up metric: an overall number with its channels nested inside ---- */
   .mx-src.roll{background:#efe7fb;color:var(--heading);}
+  html[data-theme="dark"] .mx-src.roll{background:var(--lilac-2);}
   .sc-roll{grid-column:1/-1;padding:0;overflow:hidden;cursor:default;}
   .sc-roll:hover{transform:none;box-shadow:var(--shadow);}
   .sc-roll .sc-head{padding:16px 18px 14px;display:grid;grid-template-columns:minmax(220px,1.2fr) auto auto;gap:10px 22px;align-items:center;cursor:pointer;}
@@ -745,6 +746,114 @@
   .sc-share b{color:var(--ink);}
   .sc-kids-empty{font-size:.82rem;color:var(--muted);}
   @media(max-width:640px){.sc-roll .sc-head{grid-template-columns:1fr;}}
+  /* ---- lines of business: wireline green, wireless purple ---- */
+  :root{--wl-edge:#2e9e6b;--wl-bg:#e7f5ec;--wl-ink:#1f6e3f;--wr-edge:#8f3fd0;--wr-bg:#f3eafc;--wr-ink:#5a1790;}
+  html[data-theme="dark"]{--wl-bg:#16301f;--wl-ink:#86dcae;--wr-bg:#2c1f3a;--wr-ink:#d6b0f6;}
+  .lob-wireline{--lob-edge:var(--wl-edge);--lob-bg:var(--wl-bg);--lob-ink:var(--wl-ink);}
+  .lob-wireless{--lob-edge:var(--wr-edge);--lob-bg:var(--wr-bg);--lob-ink:var(--wr-ink);}
+  .mx-tip{position:relative;cursor:help;border-bottom:1.5px dotted currentColor;}
+  .mx-tip:hover::after,.mx-tip:focus::after{content:attr(data-tip);position:absolute;left:0;top:calc(100% + 6px);background:#1a1a1a;color:#fff;font-size:12px;font-weight:600;text-transform:none;letter-spacing:0;padding:6px 10px;border-radius:8px;width:max-content;max-width:260px;white-space:normal;line-height:1.4;z-index:40;}
+  .mx-tip:focus{outline:none;}
+  /* roll-up written out as a sum: part + part = total */
+  .sc-card.sc-eq{grid-column:1/-1;padding:0;cursor:default;border-left-width:6px;}
+  .sc-card.sc-eq:hover,.sc-card.sc-rate:hover{transform:none;}
+  .eq-main{padding:16px 20px 14px;display:flex;flex-direction:column;gap:13px;}
+  .eq-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;}
+  .eq-top img,.eq-top .tm-initials{width:30px;height:30px;border-radius:50%;}
+  .eq-car{width:30px;height:30px;border-radius:50%;border:1.5px solid var(--ink);background:var(--lilac);color:var(--ink);font:800 16px var(--font-body);cursor:pointer;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;padding:0;transition:transform .15s;}
+  .sc-eq.open .eq-car{transform:rotate(90deg);}
+  .eq-title{margin:0;font-family:var(--font-display);font-weight:400;font-size:1.55rem;letter-spacing:.015em;line-height:1.1;color:var(--heading);}
+  .eq-sp{flex:1 1 auto;}
+  .eq-row{display:flex;flex-wrap:wrap;align-items:stretch;gap:10px;}
+  .eq-box{flex:1 1 160px;text-align:left;background:var(--lilac);border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;cursor:pointer;font:inherit;color:var(--ink);min-width:0;}
+  .eq-box[class*="lob-"]{background:var(--lob-bg);border-color:var(--lob-edge);}
+  .eq-box:hover{box-shadow:2px 2px 0 var(--ink);}
+  .eq-lbl{display:block;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);}
+  [class*="lob-"] > .eq-lbl{color:var(--lob-ink);}
+  .eq-num{display:block;font-size:1.6rem;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums;}
+  .eq-op{align-self:center;font-size:1.6rem;font-weight:800;color:var(--ink);}
+  .eq-total{flex:1.4 1 230px;background:var(--purple);color:#fff;border:1.5px solid var(--purple);border-radius:12px;padding:10px 16px;min-width:0;}
+  .eq-total .eq-lbl{color:#f3eefd;}
+  .eq-tnum{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:2.1rem;font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums;}
+  .eq-tnum .eq-goal{font-size:.95rem;font-weight:700;color:#e9ddf9;}
+  .eq-share{display:flex;height:10px;border-radius:999px;overflow:hidden;border:1px solid var(--ink);}
+  .eq-share span{display:block;height:100%;}
+  .eq-sharelbl{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;font-size:12px;font-weight:700;margin-top:5px;color:var(--muted);}
+  .eq-sharelbl [class*="lob-"]{color:var(--lob-ink);}
+  .eq-meta{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:.8rem;color:var(--muted);}
+  .eq-meta b{color:var(--ink);}
+  .eq-meta .sc-open{margin-left:auto;}
+  .eq-body{display:none;background:var(--lilac);border-top:1px solid var(--line);padding:16px 18px 20px;border-radius:0 0 12px 12px;}
+  .sc-eq.open .eq-body{display:block;}
+  .eq-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;}
+  .eq-col{display:flex;flex-direction:column;gap:11px;min-width:0;}
+  .eq-col .sc-card{border-left-width:4px;padding:13px 15px;}
+  .eq-col .sc-big{font-size:1.7rem;}
+  .lob-hd{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--lob-ink);background:var(--lob-bg);border:1.5px solid var(--lob-edge);border-radius:10px;padding:7px 11px;}
+  .eq-explain{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 22px;margin-bottom:16px;font-size:.84rem;line-height:1.5;color:var(--ink);}
+  .eq-explain b{display:block;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--purple);}
+  .eq-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+  .eq-chip{display:inline-flex;gap:6px;align-items:baseline;background:var(--lilac);border:1px solid var(--line);border-radius:999px;padding:4px 11px;font-size:12.5px;color:var(--muted);cursor:pointer;}
+  .eq-chip b{color:var(--ink);}
+  .eq-chip input{width:58px;border:none;border-bottom:2px dashed var(--line);background:transparent;font:700 12.5px var(--font-body);color:var(--ink);text-align:right;padding:0;}
+  .eq-chip input:focus{outline:none;border-bottom-color:var(--purple-light);}
+  /* numbers that sit under another one: tracked tiles */
+  .ut-kh{font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-top:2px;}
+  .ut-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}
+  .ut{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-width:0;cursor:pointer;}
+  .ut:hover{border-color:var(--purple-light);}
+  .ut-hd{font-size:10.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;}
+  .ut-hd .mx-src{margin-left:5px;}
+  .ut-num{font-size:1.25rem;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink);}
+  input.ut-num{display:block;width:100%;max-width:120px;border:none;border-bottom:2px dashed var(--line);background:transparent;font-family:inherit;padding:0;}
+  input.ut-num:focus{outline:none;border-bottom-color:var(--purple-light);}
+  .ut-sub{font-size:12px;color:var(--muted);}
+  .ut-d{font-size:12px;}
+  .sc-under{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px;cursor:default;}
+  /* By channel grid */
+  .chg{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 18px 14px;cursor:default;}
+  .chg-hd{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-bottom:8px;font-weight:800;}
+  .chg-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px 18px;padding:8px 0;border-top:1px solid var(--line);}
+  .chg-nm{flex:1 1 170px;font-weight:700;display:inline-flex;align-items:center;gap:8px;}
+  .chg-av img,.chg-av .tm-initials{width:22px;height:22px;border-radius:50%;font-size:.55rem;}
+  .chg-in{display:inline-flex;align-items:baseline;gap:6px;font-size:12px;font-weight:700;color:var(--lob-ink);}
+  .chg-in input,.chg-in .v{width:70px;border:none;border-bottom:2px dashed var(--line);background:transparent;font:600 15px var(--font-body);color:var(--ink);text-align:right;padding:2px 0;display:inline-block;}
+  .chg-in .v{border-bottom-color:transparent;}
+  .chg-in input:focus{outline:none;border-bottom-color:var(--purple-light);}
+  .chg-tot{width:72px;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted);}
+  .chg-foot{font-weight:800;border-top:1.5px solid var(--ink);}
+  .chg-foot .chg-tot{color:var(--ink);}
+  .chg-note{margin-top:8px;font-size:12px;color:var(--muted);}
+  .mx-pill{font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.03em;padding:4px 10px;border-radius:999px;white-space:nowrap;background:var(--lilac-2);color:var(--ink);}
+  .mx-pill.ok{background:var(--wl-bg);color:var(--wl-ink);}
+  .mx-pill.warn{background:var(--gold-bg);color:#6b4e00;}
+  html[data-theme="dark"] .mx-pill.warn{color:#f0d98a;}
+  /* rate card: churn, breakage */
+  .sc-card.sc-rate{grid-column:1/-1;cursor:default;padding:18px 20px;display:flex;flex-direction:column;gap:13px;border-left-width:6px;}
+  .rt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px 16px;align-items:start;}
+  .rt-main{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;}
+  .rt-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+  .rt-numwrap{display:inline-flex;align-items:baseline;gap:8px;flex-wrap:wrap;}
+  .rt-num{font-size:2.3rem;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--ink);}
+  .rt-cnt{margin-top:8px;font-size:.95rem;color:var(--ink);}
+  .rt-mut{color:var(--muted);}
+  .rt-note{margin-top:3px;font-size:.78rem;color:var(--muted);}
+  .rt-side{display:flex;flex-direction:column;gap:12px;min-width:0;}
+  .rt-boxes{display:flex;flex-wrap:wrap;gap:8px;}
+  .rt-box{flex:1 1 170px;background:var(--lilac);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;min-width:0;}
+  .rt-box[class*="lob-"]{background:var(--lob-bg);border-color:var(--lob-edge);}
+  .rt-bline{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;}
+  .rt-bnum{font-size:1.6rem;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink);}
+  .rt-bgoal{font-size:.8rem;font-weight:600;color:var(--muted);}
+  .rt-bcnt{font-size:.82rem;margin-top:4px;color:var(--ink);}
+  .rt-bden{font-size:.75rem;color:var(--muted);margin-top:2px;}
+  input.rt-in{width:56px;border:none;border-bottom:2px dashed var(--line);background:transparent;font-family:var(--font-body);font-size:1em;font-weight:800;color:var(--ink);padding:0;text-align:left;}
+  input.rt-in:focus{outline:none;border-bottom-color:var(--purple-light);}
+  /* cow track split by line of business */
+  .cg-fill.cg-seg{opacity:.85;border-radius:0;}
+  .cg-fill.cg-seg.first{border-radius:0 0 0 11px;}
+  .cg-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.78rem;color:var(--muted);margin-top:6px;}
+  .cg-legend i{display:inline-block;width:12px;height:8px;border-radius:2px;margin-right:6px;vertical-align:middle;}
   .mx-rollkids{border:1px solid var(--line);border-radius:10px;background:var(--lilac);padding:4px 10px;margin-top:8px;}
   .mx-rollkid{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:.88rem;}
   .mx-rollkid:last-child{border-bottom:none;}
@@ -1962,6 +2071,10 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       <div style="display:flex;gap:8px;margin-bottom:6px;"><input id="mxRollSearch" placeholder="Search metrics…" oninput="mxRollPreview()" style="flex:1;"></div>
       <div class="mx-rollkids" id="mxRollKids"></div>
       <p class="block-desc" id="mxRollNote" style="margin-top:6px;font-size:.78rem;">Nobody types this number in — it lands as soon as its channels have a number for the week. A channel can also point at this roll-up from its own form (<b>Rolls up into</b>).</p>
+      <label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-weight:600;cursor:pointer;">
+        <input type="checkbox" id="mx-goalsum" style="width:auto;margin:3px 0 0;">
+        <span>Goal = the parts’ goals added up <span style="font-weight:400;color:var(--muted)">— replaces the target below. A part with no target yet counts what it did.</span></span>
+      </label>
     </div>
     <div id="mx-calc-wrap" style="display:none;margin-top:10px;">
       <label>Formula <span style="font-weight:400;color:var(--muted)">— e.g. Broken orders &divide; Sales &times; 100 for breakage</span></label>
@@ -1977,6 +2090,10 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
         <input type="checkbox" id="mx-calc-x100" onchange="mxCalcPreview()" style="width:auto;margin:0;"> Multiply by 100 (turns a ratio into a percentage)
       </label>
       <p class="block-desc" id="mx-calc-note" style="margin-top:6px;font-size:.78rem;"></p>
+      <label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-weight:600;cursor:pointer;">
+        <input type="checkbox" id="mx-ratecard" style="width:auto;margin:3px 0 0;">
+        <span>Show as a rate card <span style="font-weight:400;color:var(--muted)">— the % leads with its goal, the count and its goal sit under it, and each line of business gets its own % and count. For churn and breakage, where the top number is a roll-up.</span></span>
+      </label>
     </div>
     <div id="mx-srcref-wrap" style="display:none;margin-top:10px;">
       <label id="mx-srcref-label">Source</label>
@@ -1988,6 +2105,29 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       <label>Rolls up into <span style="font-weight:400;color:var(--muted)">— optional</span></label>
       <select id="mx-parent" style="width:100%;" onchange="mxParentNote()"></select>
       <p class="block-desc" id="mxParentNote" style="margin-top:6px;font-size:.78rem;"></p>
+    </div>
+    <div style="margin-top:10px;">
+      <label>Line of business <span style="font-weight:400;color:var(--muted)">— optional</span></label>
+      <select id="mx-lob" style="width:100%;">
+        <option value="">Not set (uses the roll-up it sits in)</option>
+        <option value="wireline">Wireline: the relationship is internet</option>
+        <option value="wireless">Wireless: the relationship is the mobile customer</option>
+      </select>
+      <p class="block-desc" style="margin-top:6px;font-size:.78rem;">Wireline shows green and wireless shows purple in roll-ups, rate cards and the cow’s progress bar. A customer with both counts on both sides.</p>
+    </div>
+    <div style="margin-top:10px;">
+      <label>Show it under <span style="font-weight:400;color:var(--muted)">— optional, display only</span></label>
+      <select id="mx-under" style="width:100%;" onchange="mxUnderNote()"></select>
+      <label id="mx-perwrap" style="display:none;gap:8px;align-items:flex-start;margin-top:8px;font-weight:600;cursor:pointer;">
+        <input type="checkbox" id="mx-showper" style="width:auto;margin:3px 0 0;">
+        <span>Also show it per <span id="mxUnderName">that metric</span> <span style="font-weight:400;color:var(--muted)">— e.g. lines per relationship</span></span>
+      </label>
+      <p class="block-desc" id="mxUnderNote" style="margin-top:6px;font-size:.78rem;"></p>
+    </div>
+    <div style="margin-top:10px;">
+      <label>By channel: the wireless box for <span style="font-weight:400;color:var(--muted)">— optional</span></label>
+      <select id="mx-channelof" style="width:100%;"></select>
+      <p class="block-desc" style="margin-top:6px;font-size:.78rem;">Puts this number in the Wireless column next to that channel in the By channel grid on sales. It only adds to a roll-up if you set Rolls up into.</p>
     </div>
     <div style="margin-top:10px;">
       <label>What kind of metric is this?</label>
@@ -3545,7 +3685,9 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
   function quarterWeeks(qk){ if(!_qWeeks[qk]){ const r=mxQuarterRange(qk); _qWeeks[qk]=r?weekKeysIn(r.start,r.end):[]; } return _qWeeks[qk]; }
   /* 13 for most quarters, 12 or 14 now and then, depending on where the Wednesdays fall */
   function weeksInQuarter(qk){ return quarterWeeks(qk).length||WEEKS_PER_QUARTER; }
-  function goalForQuarter(m,qk){ const qg=m.quarterGoals||{}; const v=qg[qk];
+  function goalForQuarter(m,qk,depth){
+    if(goalSumOn(m) && (depth||0)<4){ const sg=goalSumQuarter(m,qk,depth); if(hasGoalVal(sg)) return sg; }
+    const qg=m.quarterGoals||{}; const v=qg[qk];
     if(v!==undefined && v!==null && v!=='') return Number(v);
     return (m.goal===''||m.goal===undefined||m.goal===null)?'':Number(m.goal); }
   function goalForDate(m,d){ return goalForQuarter(m,weekQuarter(d)); }
@@ -3572,7 +3714,8 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     const cv=cellValue(m,{ key:wkKey(s), start:s, end:e });
     return (cv.eff===null||cv.eff===undefined||isNaN(cv.eff)) ? '' : Number(cv.eff);
   }
-  function effectiveGoal(m,date){
+  function effectiveGoal(m,date,depth){
+    if(goalSumOn(m) && (depth||0)<4){ const sg=goalSumWeek(m,date,depth); if(hasGoalVal(sg)) return sg; }
     const base=goalForDate(m,date);
     if(base===''||base===null||base===undefined||isNaN(Number(base))) return goalFromActualFor(m,date);
     const G=Number(base);
@@ -3700,7 +3843,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
   }
   function cumTier(m,qi){ if(!qi) return ''; if(qi.onTrack) return 'great';
     const tol=Math.abs(qi.expected)*(Number(m.tierPct)||0)/100; return (Math.abs(qi.diff)<=tol)?'warn':'bad'; }
-  function cumCardHtml(m,lastW,thisW){
+  function cumCardHtml(m,lastW,thisW,opt){
     const editable=canTypeMetric(m);
     const cvT=cellValue(m,colFor(thisW));
     const qi=metricQuarterInfo(m,thisW);
@@ -3725,10 +3868,11 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       +'<span class="sc-tier" style="background:'+color+'">'+statusTxt+'</span></div>'
       +'<div class="sc-meta">'+sub+'</div>'
       +'<div class="sc-foot"><span style="color:var(--muted)">Goal: '+esc(fmtVal(m,qi?qi.G:goalForDate(m,thisW)))+' by quarter-end</span><span class="sc-open">History &amp; graph →</span></div>'
+      +((opt&&opt.noUnder)?'':underBlockHtml(m,lastW,thisW,false))
       +'</div>';
   }
-  function metricCardHtml(m,lastW,thisW){
-    if(isCumulative(m)) return cumCardHtml(m,lastW,thisW);
+  function metricCardHtml(m,lastW,thisW,opt){ opt=opt||{};
+    if(isCumulative(m)) return cumCardHtml(m,lastW,thisW,opt);
     const cvT=cellValue(m,colFor(thisW)), cvL=cellValue(m,colFor(lastW));
     const gT=effectiveGoal(m,thisW);
     const hasT=cvT.eff!==null&&!isNaN(cvT.eff), hasL=cvL.eff!==null&&!isNaN(cvL.eff);
@@ -3749,8 +3893,10 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       +'<div class="sc-top"><span class="sc-name">'+esc(m.name)+badge+coBadge+noteBadge(m,[wkKey(thisW),wkKey(lastW)])+'</span><span title="'+esc(pmName(m.owner))+'">'+avatarHtml(resolvePerson(m.owner))+'</span></div>'
       +'<div class="sc-num-row"><span class="sc-big-wrap">'+big+'<span class="sc-goalunit">/ '+(gT===''||gT==null?'—':esc(fmtTgt(m,gT)))+'</span></span>'
       +'<span class="sc-tier" style="background:'+color+'">'+(hasT?(TIER_LABEL[tier]||'No goal yet'):'This week')+'</span></div>'
-      +'<div class="sc-meta"><span>'+esc(goalLabelShort(m))+'</span><span>Last week: <b>'+(hasL?esc(fmtVal(m,cvL.eff)):'—')+'</b></span></div>'
-      +'<div class="sc-foot">'+(calcFoot||trend)+'<span class="sc-open">History &amp; graph →</span></div>'
+      +'<div class="sc-meta">'+(opt.share?opt.share:'<span>'+esc(opt.sub||goalLabelShort(m))+'</span>')+'<span>Last week: <b>'+(hasL?esc(fmtVal(m,cvL.eff)):'—')+'</b></span></div>'
+      +(opt.chips?rollChipsHtml(m,thisW):'')
+      +'<div class="sc-foot">'+((opt.chips?'':calcFoot)||trend)+'<span class="sc-open">History &amp; graph →</span></div>'
+      +(opt.noUnder?'':underBlockHtml(m,lastW,thisW,false))
       +'</div>';
   }
   /* a child's share of a summed roll-up, shown in place of the goal label */
@@ -3764,12 +3910,15 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
   let rollClosed={}; try{ rollClosed=JSON.parse(localStorage.getItem(KEY+'_rollclosed')||'{}')||{}; }catch(e){ rollClosed={}; }
   function toggleRoll(id,ev){ if(ev) ev.stopPropagation(); const el=document.getElementById('roll-'+id); if(!el) return;
     el.classList.toggle('open'); if(el.classList.contains('open')) delete rollClosed[id]; else rollClosed[id]=1;
+    { const c=el.querySelector('.eq-car'); if(c) c.setAttribute('aria-expanded', el.classList.contains('open')?'true':'false'); }
     try{ localStorage.setItem(KEY+'_rollclosed', JSON.stringify(rollClosed)); }catch(e){} }
-  function setAllRolls(open){ document.querySelectorAll('.sc-roll').forEach(el=>{ const id=el.id.replace(/^roll-/,'');
+  function setAllRolls(open){ document.querySelectorAll('.sc-roll,.sc-eq').forEach(el=>{ const id=el.id.replace(/^roll-/,'');
     el.classList.toggle('open',open); if(open) delete rollClosed[id]; else rollClosed[id]=1; });
     try{ localStorage.setItem(KEY+'_rollclosed', JSON.stringify(rollClosed)); }catch(e){} }
   /* any card on the scorecard: a roll-up gets its channels nested inside it */
   function scCardHtml(m,lastW,thisW,depth){
+    if(!mxClassic && !(depth||0) && m.rateCard && isCalc(m)) return rateCardHtml(m,lastW,thisW);
+    if(!mxClassic && isEqRoll(m) && (depth||0)<=1) return eqRollCardHtml(m,lastW,thisW);
     if(!isRollup(m) || (depth||0)>3) return metricCardHtml(m,lastW,thisW);
     return rollCardHtml(m,lastW,thisW,depth||0);
   }
@@ -3801,8 +3950,286 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       +'</div>'
       +'<div class="sc-rollfoot"><span class="rule" title="Worked out automatically from its channels">\u0192 '+esc(rollupLabel(m))+'</span>'+trend
       +'<a class="sc-open" href="#" onclick="event.preventDefault();openMetricChart(\''+m.id+'\')">History &amp; graph →</a></div>'
-      +'<div class="sc-kids"><div class="sc-kids-hd">Channels that roll into '+esc(m.name||'this')+'</div>'+kidCards+'</div>'
+      +'<div class="sc-kids"><div class="sc-kids-hd">Channels that roll into '+esc(m.name||'this')+'</div>'+kidCards+underBlockHtml(m,lastW,thisW,false)+'</div>'
       +'</div>';
+  }
+  /* ================= LINES OF BUSINESS =================
+     Wireline: the relationship is internet; TV and home phone are subs on it.
+     Wireless (Purple Mobile): the relationship is the mobile customer; lines sit under it.
+     A customer with both counts on both sides, so the herd is wireline + wireless relationships.
+     A metric takes its line of business from its own setting, or from the roll-up it sits in. */
+  const LOB={
+    wireline:{ label:'Wireline', tip:'The relationship is internet. TV and home phone are subs on it.', color:'#2e9e6b',
+      icon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>' },
+    wireless:{ label:'Wireless', tip:'Purple Mobile: the relationship is the mobile customer, with lines under it.', color:'#8f3fd0',
+      icon:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>' }
+  };
+  const LOB_NEUTRAL=['#b9a8cc','#6b5e78','#d9c9ec','#8a7aa0'];
+  /* Classic view: the scorecard exactly as it looked before lines of business, remembered per browser.
+     Only the layout changes; every number and goal is the same in both views. */
+  let mxClassic=false; try{ mxClassic=localStorage.getItem(KEY+'_mxclassic')==='1'; }catch(e){}
+  function toggleMxClassic(){ mxClassic=!mxClassic; try{ localStorage.setItem(KEY+'_mxclassic', mxClassic?'1':'0'); }catch(e){} renderMetrics(); }
+  function lobOf(m,d){ if(!m) return ''; if(m.lob && LOB[m.lob]) return m.lob; if((d||0)>5) return ''; const p=rollupParentOf(m); return p?lobOf(p,(d||0)+1):''; }
+  function lobColor(m,i){ const l=lobOf(m); return l?LOB[l].color:LOB_NEUTRAL[(i||0)%LOB_NEUTRAL.length]; }
+  function lobLabelHtml(m,fallback){ const l=lobOf(m), L=LOB[l];
+    return L ? '<span class="mx-tip" tabindex="0" data-tip="'+esc(L.tip)+'">'+esc(fallback||L.label)+'</span>' : esc(fallback||(m&&m.name)||''); }
+  function singularLow(s){ return String(s||'').trim().replace(/s$/i,'').toLowerCase(); }
+  function effNum(m,col){ if(!m) return null; const v=cellValue(m,col).eff; return (v===null||v===undefined||v===''||isNaN(Number(v)))?null:Number(v); }
+  function hasGoalVal(g){ return !(g===''||g===null||g===undefined||isNaN(Number(g))); }
+  function sharePct(f){ const p=f*100; return (p>0 && p<10 ? Math.round(p*10)/10 : Math.round(p))+'%'; }
+  function mxTrend(m,a,b,fmt){
+    const f=fmt||fmtVal;
+    if(a===null) return '<span style="color:var(--muted)">No number yet</span>';
+    if(b===null) return '<span style="color:var(--muted)">No prior week</span>';
+    if(Math.abs(a-b)<1e-9) return '<span style="color:var(--muted)">→ same as last week</span>';
+    const up=a>b, good=(m.direction==='lower')?!up:up;
+    return '<span style="color:'+(good?'#2e9e6b':'#d8533b')+';font-weight:700;">'+(up?'▲':'▼')+' '+esc(f(m,Math.round(Math.abs(a-b)*100)/100))+' vs last week</span>';
+  }
+  function numInput(m,thisW,cls,label){
+    return '<input class="'+cls+'" inputmode="decimal" value="'+esc(cellValue(m,colFor(thisW)).direct)+'" placeholder="—" onclick="event.stopPropagation()" onkeydown="if(event.key===\'Enter\')this.blur()" onchange="setMetricValue(\''+m.id+'\',\''+wkKey(thisW)+'\',this.value)" aria-label="'+esc(label||m.name)+' this week">';
+  }
+
+  /* ---- roll-up goal = the parts' goals added up (a part with no target yet counts what it did) ---- */
+  function goalSumOn(m){ return !!(m && m.goalSum && isRollup(m) && m.rollRule!=='avg'); }
+  function quarterActual(m,qk){
+    const today=new Date(); let sum=0, any=false, last=null;
+    quarterWeeks(qk).forEach(w=>{ if(w>today) return; const v=effNum(m,colFor(w)); if(v===null) return; any=true; sum+=v; last=v; });
+    if(!any) return '';
+    return (m.goalKind==='level' || cgClimbs(m) || isCumulative(m)) ? last : sum;
+  }
+  function goalSumQuarter(m,qk,depth){
+    let s=0, any=false;
+    rollupKids(m).forEach(k=>{ let g=goalForQuarter(k,qk,(depth||0)+1);
+      if(!hasGoalVal(g) && k.goalFromActual) g=quarterActual(k,qk);
+      if(hasGoalVal(g)){ s+=Number(g); any=true; } });
+    return any?s:'';
+  }
+  function goalSumWeek(m,date,depth){
+    let s=0, any=false;
+    rollupKids(m).forEach(k=>{ const g=effectiveGoal(k,date,(depth||0)+1); if(hasGoalVal(g)){ s+=Number(g); any=true; } });
+    return any?s:'';
+  }
+
+  /* ---- "shows under": display only. A number that belongs to another one without adding to it
+     (TV subs under wireline relationships, mobile lines under wireless relationships) ---- */
+  function underOf(m){ if(!m) return []; return metricsStore.filter(x=>x && x.id!=='fnconfig' && x.showUnder===m.id && x.id!==m.id && metricOnBoard(x)); }
+  function hasOwnGoal(m,d){ return hasGoalVal(goalForDate(m,d)) || !!m.goalFromActual || goalSumOn(m); }
+  function underTileHtml(u,host,lastW,thisW){
+    const cT=colFor(thisW), cL=colFor(lastW);
+    const v=effNum(u,cT), l=effNum(u,cL), hv=effNum(host,cT);
+    const num = canTypeMetric(u) ? numInput(u,thisW,'ut-num') : '<div class="ut-num">'+(v===null?'—':esc(fmtVal(u,v)))+'</div>';
+    const sub = (v!==null && hv) ? sharePct(v/hv)+' of '+esc(String(host.name||'').toLowerCase()) : '&nbsp;';
+    return '<div class="ut" role="button" tabindex="0" onclick="if(event.target.tagName!==\'INPUT\')openMetricChart(\''+u.id+'\')" title="Open '+esc(u.name)+'">'
+      +'<div class="ut-hd">'+esc(u.name)+metricSrcBadge(u)+'</div>'+num
+      +'<div class="ut-sub">'+sub+'</div><div class="ut-d">'+mxTrend(u,v,l)+'</div></div>';
+  }
+  function perTileHtml(u,host,lastW,thisW){
+    const cT=colFor(thisW), cL=colFor(lastW);
+    const a=effNum(u,cT), b=effNum(host,cT), a2=effNum(u,cL), b2=effNum(host,cL);
+    const r=(a!==null&&b)?Math.round(a/b*100)/100:null, r2=(a2!==null&&b2)?Math.round(a2/b2*100)/100:null;
+    let tr=''; if(r!==null && r2!==null) tr = (r===r2) ? 'same as last week' : ((r>r2?'▲ ':'▼ ')+(Math.round(Math.abs(r-r2)*100)/100)+' vs last week');
+    return '<div class="ut" role="button" tabindex="0" onclick="openMetricChart(\''+u.id+'\')" title="Open '+esc(u.name)+'">'
+      +'<div class="ut-hd">'+esc(u.name)+' per '+esc(singularLow(host.name))+'</div>'
+      +'<div class="ut-num">'+(r===null?'—':r.toLocaleString(undefined,{maximumFractionDigits:2}))+'</div>'
+      +'<div class="ut-sub">ƒ '+esc(u.name)+' ÷ '+esc(host.name)+'</div><div class="ut-d" style="color:var(--muted)">'+tr+'</div></div>';
+  }
+  function underBlockHtml(host,lastW,thisW,inCol){
+    if(mxClassic) return '';
+    const us=underOf(host); if(!us.length) return '';
+    const cards = inCol ? us.filter(u=>hasOwnGoal(u,thisW)) : [];
+    const tiles = us.filter(u=>cards.indexOf(u)<0);
+    let h='';
+    cards.forEach(u=>{ h+=metricCardHtml(u,lastW,thisW,{noUnder:true, sub:'Sits under '+host.name+'; doesn’t add to it'}); });
+    const tileHs = tiles.map(u=>underTileHtml(u,host,lastW,thisW)).concat(us.filter(u=>u.showPer).map(u=>perTileHtml(u,host,lastW,thisW)));
+    if(tileHs.length){
+      if(tiles.length) h+='<div class="ut-kh">Under '+esc(host.name)+(tiles.every(u=>!hasOwnGoal(u,thisW))?' · tracked, no goal':'')+'</div>';
+      h+='<div class="ut-grid">'+tileHs.join('')+'</div>';
+    }
+    return inCol ? h : '<div class="sc-under" onclick="event.stopPropagation()">'+h+'</div>';
+  }
+
+  /* ---- a nested roll-up shown flat: its parts as chips you can type into ---- */
+  function rollChipsHtml(m,thisW){
+    const kids=rollupKids(m).filter(metricOnBoard); if(!kids.length) return '';
+    const c=colFor(thisW);
+    return '<div class="eq-chips" onclick="event.stopPropagation()">'+kids.map(k=>{ const v=effNum(k,c);
+      const val = canTypeMetric(k) ? numInput(k,thisW,'') : '<b>'+(v===null?'—':esc(fmtVal(k,v)))+'</b>';
+      return '<span class="eq-chip" title="Open '+esc(k.name)+'" onclick="if(event.target.tagName!==\'INPUT\')openMetricChart(\''+k.id+'\')">'+esc(k.name)+' '+val+'</span>'; }).join('')+'</div>';
+  }
+
+  /* ---- roll-up with 2 to 4 parts: the sum written out, part + part = total ---- */
+  function isEqRoll(m){ if(!isRollup(m) || m.rollRule==='avg') return false; const n=rollupKids(m).length; return n>=2 && n<=4; }
+  function shareBarHtml(items,label){
+    const parts=items.filter(p=>p.v!==null && p.v>0); const tot=parts.reduce((a,p)=>a+p.v,0);
+    if(!(tot>0) || parts.length<2) return '';
+    return '<div class="eq-sharewrap">'+(label?'<div class="ut-kh" style="margin:0 0 6px">'+esc(label)+'</div>':'')
+      +'<div class="eq-share" role="img" aria-label="'+esc(parts.map(p=>p.name+' '+sharePct(p.v/tot)).join(', '))+'">'
+      +parts.map(p=>'<span style="width:'+(p.v/tot*100).toFixed(2)+'%;background:'+p.c+'"></span>').join('')+'</div>'
+      +'<div class="eq-sharelbl">'+parts.map(p=>'<span class="'+(p.lob?'lob-'+p.lob:'')+'">'+esc(p.name)+' '+sharePct(p.v/tot)+'</span>').join('')+'</div></div>';
+  }
+  function eqRollCardHtml(m,lastW,thisW){
+    const kidsAll=rollupKids(m), kids=kidsAll.filter(metricOnBoard);
+    const cT=colFor(thisW), cL=colFor(lastW);
+    const v=effNum(m,cT), l=effNum(m,cL);
+    const gT=effectiveGoal(m,thisW), hasG=hasGoalVal(gT);
+    const tier=(v!==null)?tierOfGoal(m,v,gT):''; const color=TIER_COLORS[tier]||'#c9bcd9';
+    const open=!rollClosed[m.id];
+    const coBadge=m.company?' <span title="Company goal — on the Company Targets tile and meeting scorecards">🐄</span>':'';
+    const box=k=>{ const kv=effNum(k,cT), lb=lobOf(k);
+      return '<button type="button" class="eq-box'+(lb?' lob-'+lb:'')+'" onclick="openMetricChart(\''+k.id+'\')" aria-label="'+esc(k.name)+': '+(kv===null?'no number yet':esc(fmtVal(k,kv)))+'. Open its history.">'
+        +'<span class="eq-lbl">'+lobLabelHtml(k,k.name)+'</span><span class="eq-num">'+(kv===null?'—':esc(fmtVal(k,kv)))+'</span></button>'; };
+    const eq='<div class="eq-row">'+kidsAll.map(box).join('<span class="eq-op" aria-hidden="true">+</span>')
+      +'<span class="eq-op" aria-hidden="true">=</span>'
+      +'<div class="eq-total"><span class="eq-lbl">'+esc(m.name)+'</span><span class="eq-tnum"><span>'+(v===null?'—':esc(fmtVal(m,v)))+'</span>'
+      +'<span class="eq-goal">/ '+(hasG?esc(fmtTgt(m,gT)):'—')+'</span></span></div></div>';
+    const share=shareBarHtml(kidsAll.map((k,i)=>({name:k.name, v:effNum(k,cT), c:lobColor(k,i), lob:lobOf(k)})));
+    const goalNote = goalSumOn(m) ? 'Goal = '+kidsAll.map(k=>k.name).join(' goal + ')+' goal' : goalLabelShort(m);
+    const host=channelHost(m);
+    const chBtn = host ? '<button class="btn ghost sm" onclick="toggleChGrid(\''+m.id+'\',event)" aria-expanded="'+(!!chGridOpen[m.id])+'">'+(chGridOpen[m.id]?'Hide channels':'By channel')+'</button>' : '';
+    const meta='<div class="eq-meta">'+mxTrend(m,v,l)+'<span>Last week: <b>'+(l===null?'—':esc(fmtVal(m,l)))+'</b></span><span>'+esc(goalNote)+'</span>'+chBtn
+      +'<a class="sc-open" href="#" onclick="event.preventDefault();openMetricChart(\''+m.id+'\')">History &amp; graph →</a></div>';
+    const both=kidsAll.some(k=>lobOf(k)==='wireline') && kidsAll.some(k=>lobOf(k)==='wireless');
+    const explain = (both && cgClimbs(m)) ? '<div class="eq-explain">'
+      +'<div><b>'+esc(m.name)+'</b>'+esc(kidsAll.map(k=>k.name).join(' + '))+'. A customer with both counts on both sides: we have two relationships with them.</div>'
+      +'<div><b>Wireline</b>'+esc(LOB.wireline.tip)+' Goal on the relationship; the subs are tracked.</div>'
+      +'<div><b>Wireless</b>'+esc(LOB.wireless.tip)+' One customer with three lines is 1 relationship and 3 lines.</div></div>' : '';
+    const ownUnder=underBlockHtml(m,lastW,thisW,true);
+    const cols = kids.length ? '<div class="eq-cols">'+kids.map(k=>eqColHtml(k,m,lastW,thisW)).join('')+'</div>'
+      : '<div class="sc-kids-empty">You can’t see the parts of this one. They belong to other owners.</div>';
+    return '<div class="sc-card sc-eq'+(open?' open':'')+'" id="roll-'+esc(m.id)+'" style="border-left-color:'+color+'">'
+      +'<div class="eq-main">'
+      +'<div class="eq-top"><button type="button" class="eq-car" onclick="toggleRoll(\''+m.id+'\',event)" aria-expanded="'+open+'" aria-label="Show or hide what rolls into '+esc(m.name)+'">›</button>'
+      +'<h3 class="eq-title">'+esc(m.name)+'</h3>'+metricSrcBadge(m)+coBadge+noteBadge(m,[wkKey(thisW),wkKey(lastW)])
+      +'<span class="eq-sp"></span><span class="sc-tier" style="background:'+color+'">'+(v!==null?(TIER_LABEL[tier]||'No goal yet'):'This week')+'</span>'
+      +'<span title="'+esc(pmName(m.owner))+'">'+avatarHtml(resolvePerson(m.owner))+'</span></div>'
+      +eq+share+meta
+      +((host && chGridOpen[m.id]) ? chGridHtml(m,host,thisW) : '')
+      +'</div>'
+      +'<div class="eq-body">'+explain+(ownUnder?'<div class="eq-col" style="margin-bottom:16px">'+ownUnder+'</div>':'')+cols+'</div>'
+      +'</div>';
+  }
+  function eqColHtml(k,host,lastW,thisW){
+    const lb=lobOf(k), L=LOB[lb];
+    const hd = L ? '<div class="lob-hd lob-'+lb+'">'+L.icon+lobLabelHtml(k,L.label)+'</div>' : '';
+    const share=rollShareHtml(k,host,thisW);
+    const card=metricCardHtml(k,lastW,thisW,{noUnder:true, share:share||'', chips:isRollup(k)});
+    return '<div class="eq-col">'+hd+card+underBlockHtml(k,lastW,thisW,true)+'</div>';
+  }
+
+  /* ---- By channel: wireline and wireless typed in side by side for each sales channel.
+     Wireless by channel is a breakdown, checked against the wireless number; it doesn't add to it. ---- */
+  let chGridOpen={};
+  function toggleChGrid(id,ev){ if(ev) ev.stopPropagation(); chGridOpen[id]=!chGridOpen[id]; renderMetrics(); }
+  function channelHost(m){ if(!isRollup(m)) return null; const kids=rollupKids(m);
+    const W=kids.find(k=>lobOf(k)==='wireline' && isRollup(k) && rollupKids(k).length>=2);
+    const X=kids.find(k=>lobOf(k)==='wireless');
+    return (W&&X)?{W,X}:null; }
+  function channelRows(h){ return rollupKids(h.W).map(c=>({ c, t:metricsStore.find(x=>x && x.channelOf===c.id)||null })); }
+  function chGridHtml(m,h,thisW){
+    const cT=colFor(thisW), rows=channelRows(h);
+    let wlT=0, wrT=0, anyWr=false;
+    const cell=(x,lob,rowName)=>{ const L=LOB[lob];
+      if(!x) return '<span class="chg-in lob-'+lob+'">'+L.label+' <span class="v" title="No '+L.label.toLowerCase()+' box for this channel yet">—</span></span>';
+      const v=effNum(x,cT);
+      const inner = canTypeMetric(x) ? numInput(x,thisW,'',rowName+' '+L.label.toLowerCase()) : '<span class="v">'+(v===null?'—':esc(fmtVal(x,v)))+'</span>';
+      return '<label class="chg-in lob-'+lob+'">'+L.label+' '+inner+'</label>'; };
+    const body=rows.map(r=>{ const a=effNum(r.c,cT), b=r.t?effNum(r.t,cT):null;
+      if(a!==null) wlT+=a; if(b!==null){ wrT+=b; anyWr=true; }
+      return '<div class="chg-row"><span class="chg-nm">'+esc(r.c.name)+' <span class="chg-av" title="'+esc(pmName(r.c.owner))+'">'+avatarHtml(resolvePerson(r.c.owner))+'</span></span>'
+        +cell(r.c,'wireline',r.c.name)+cell(r.t,'wireless',r.c.name)
+        +'<span class="chg-tot">= '+((a===null&&b===null)?'—':((a||0)+(b||0)).toLocaleString())+'</span></div>'; }).join('');
+    const xv=effNum(h.X,cT); const diff=(xv===null)?null:Math.round((xv-wrT)*100)/100;
+    const pill = !anyWr ? '<span class="mx-pill">Wireless not entered yet</span>'
+      : (diff===null ? '' : (diff===0 ? '<span class="mx-pill ok">Matches '+esc(h.X.name)+'</span>'
+        : '<span class="mx-pill warn">'+(diff>0?diff.toLocaleString()+' short of ':(-diff).toLocaleString()+' over ')+esc(h.X.name)+'</span>'));
+    const miss=rows.filter(r=>!r.t).length;
+    const addBtn=(miss && canCreate()) ? '<button class="btn ghost sm" onclick="addChannelTwins(\''+m.id+'\')">Add wireless boxes ('+miss+')</button>' : '';
+    const wk=thisW.toLocaleDateString(undefined,{month:'short',day:'numeric'});
+    return '<div class="chg" onclick="event.stopPropagation()">'
+      +'<div class="chg-hd"><span>Sales by channel · week of '+esc(wk)+'</span><span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'+pill+addBtn+'</span></div>'
+      +body
+      +'<div class="chg-row chg-foot"><span class="chg-nm">Total</span><span class="chg-in lob-wireline">Wireline <span class="v">'+wlT.toLocaleString()+'</span></span>'
+      +'<span class="chg-in lob-wireless">Wireless <span class="v">'+(anyWr?wrT.toLocaleString():'—')+'</span></span><span class="chg-tot">= '+(wlT+wrT).toLocaleString()+'</span></div>'
+      +'<div class="chg-note">Wireless by channel is checked against '+esc(h.X.name)+(xv!==null?' ('+esc(fmtVal(h.X,xv))+' this week)':'')+', which stays the official number. It doesn’t add to it.</div></div>';
+  }
+  function addChannelTwins(hostId){
+    const m=metricsStore.find(x=>x.id===hostId); const h=channelHost(m); if(!h || !canCreate()) return;
+    const miss=channelRows(h).filter(r=>!r.t); if(!miss.length) return;
+    confirmModal('Add a wireless box next to '+miss.length+' channel'+(miss.length===1?'':'s')+' ('+miss.map(r=>r.c.name).join(', ')+')? Each is a new metric owned by that channel’s owner, on goal until a target is set. They don’t add to '+h.X.name+'; they’re checked against it.', ()=>{
+      miss.forEach(r=>{ const c=r.c;
+        const t={ id:uid(), values:{}, t:Date.now(), by:myEmail, name:c.name+' (Wireless)', owner:c.owner||'', unit:c.unit||'number', period:'weekly',
+          goalKind:'total', cumEntry:'weekly', levelMode:'hold', company:false, hidden:false, goalFromActual:true, dept:c.dept||'', sub:c.sub||'',
+          goal:'', direction:'higher', tierPct:10, quarterGoals:{}, quarterStarts:{}, source:'manual', sourceRef:'', sourceName:'',
+          parent:'', rollRule:'sum', calc:null, lob:'wireless', channelOf:c.id };
+        metricsStore.push(t); persistMetric(t); });
+      chGridOpen[hostId]=true; renderMetrics();
+    }, 'Add boxes');
+  }
+
+  /* ---- rate card (churn, breakage): the % leads with its goal, the count and its goal sit under it,
+     and each line of business gets its own % and count ---- */
+  function rateFor(K,except){ return metricsStore.find(x=>x && x!==except && isCalc(x) && x.calc.a===K.id && (x.calc.op||'div')==='div') || null; }
+  function rateSuffix(m){ return (m && m.calc && m.calc.x100 && m.unit!=='percent') ? '%' : ''; }
+  function fmtRate(m,v){ if(!hasGoalVal(v)) return '—'; return fmtVal(m,v)+rateSuffix(m); }
+  function fmtRateTgt(m,g){ if(!hasGoalVal(g)) return ''; return (rateSuffix(m) ? fmtVal(m,Math.round(Number(g)*100)/100) : fmtTgt(m,g))+rateSuffix(m); }
+  /* "Wireline Churn" inside the Wireline box just needs to say churn */
+  function countWord(K){ const w=String(K.name||'').replace(/\b(wireline|wireless|mobile)\b/ig,'').replace(/\s+/g,' ').trim(); return w ? w.toLowerCase() : String(K.name||''); }
+  function rateDenom(R,thisW){ if(!isCalc(R)) return null; const B=metricsStore.find(x=>x.id===R.calc.b); if(!B) return null;
+    const bb=calcBalanceB(R); const val=bb ? balanceBefore(bb,thisW) : effNum(B,colFor(thisW));
+    return { m:B, v:hasGoalVal(val)?Number(val):null, start:!!bb }; }
+  function rateAbsorbs(R){ const out=[]; if(!R || !R.rateCard || !isCalc(R)) return out;
+    const N=metricsStore.find(x=>x.id===R.calc.a); if(!N) return out; out.push(N.id);
+    if(isRollup(N)) rollupKids(N).forEach(K=>{ out.push(K.id); const RK=rateFor(K,R); if(RK) out.push(RK.id); });
+    return out.filter(id=>id!==R.id); }
+  function rateCardHtml(R,lastW,thisW){
+    const cT=colFor(thisW), cL=colFor(lastW);
+    const N=metricsStore.find(x=>x.id===R.calc.a)||null;
+    const rv=effNum(R,cT), rl=effNum(R,cL), rg=effectiveGoal(R,thisW);
+    const tier=(rv!==null)?tierOfGoal(R,rv,rg):''; const color=TIER_COLORS[tier]||'#c9bcd9';
+    const title=String(R.name||'').replace(/\s*%\s*$/,'')||R.name;
+    const coBadge=R.company?' <span title="Company goal — on the Company Targets tile and meeting scorecards">🐄</span>':'';
+    const kids=(N && isRollup(N)) ? rollupKids(N) : [];
+    let cnt='';
+    if(N){ const nv=effNum(N,cT), ng=effectiveGoal(N,thisW);
+      const nIn = canTypeMetric(N) ? numInput(N,thisW,'rt-in') : '<b>'+(nv===null?'—':esc(fmtVal(N,nv)))+'</b>';
+      cnt='<div class="rt-cnt">'+nIn+' '+esc(N.name)+' <span class="rt-mut">/ '+(hasGoalVal(ng)?esc(fmtTgt(N,ng))+' goal':'no goal yet')
+        +(goalSumOn(N)&&kids.length?' · '+esc(kids.map(k=>lobOf(k)?LOB[lobOf(k)].label.toLowerCase():k.name).join(' + ')):'')+'</span></div>'; }
+    const main='<div class="rt-main"><div class="rt-top"><span class="rt-numwrap"><span class="rt-num">'+esc(fmtRate(R,rv))+'</span>'
+      +'<span class="sc-goalunit">/ '+(hasGoalVal(rg)?esc(fmtRateTgt(R,rg))+' goal':'no goal yet')+'</span></span>'
+      +'<span class="sc-tier" style="background:'+color+'">'+(rv!==null?(TIER_LABEL[tier]||'No goal yet'):'This week')+'</span></div>'
+      +cnt+'<div class="rt-note">ƒ '+esc(calcLabel(R))+'</div></div>';
+    const boxes=kids.map(K=>{ const RK=rateFor(K,R); const lb=lobOf(K)||(RK?lobOf(RK):''); const L=LOB[lb];
+      const kv=effNum(K,cT), kg=effectiveGoal(K,thisW);
+      const rkv=RK?effNum(RK,cT):null, rkg=RK?effectiveGoal(RK,thisW):'';
+      const den=RK?rateDenom(RK,thisW):null;
+      const kIn = canTypeMetric(K) ? numInput(K,thisW,'rt-in') : '<b>'+(kv===null?'—':esc(fmtVal(K,kv)))+'</b>';
+      const openId=(RK?RK.id:K.id);
+      return '<div class="rt-box'+(lb?' lob-'+lb:'')+'" role="button" tabindex="0" onclick="if(event.target.tagName!==\'INPUT\')openMetricChart(\''+openId+'\')" onkeydown="if(event.key===\'Enter\'&&event.target===this)openMetricChart(\''+openId+'\')">'
+        +'<span class="eq-lbl">'+(L?lobLabelHtml(K,L.label):esc(K.name))+'</span>'
+        +'<div class="rt-bline"><span class="rt-bnum">'+(RK?esc(fmtRate(RK,rkv)):'—')+'</span><span class="rt-bgoal">/ '+(RK&&hasGoalVal(rkg)?esc(fmtRateTgt(RK,rkg))+' goal':'no goal yet')+'</span></div>'
+        +'<div class="rt-bcnt">'+kIn+' '+esc(L?countWord(K):K.name)+' <span class="rt-mut">/ '+(hasGoalVal(kg)?esc(fmtTgt(K,kg))+' goal':'no goal yet')+'</span></div>'
+        +(den ? '<div class="rt-bden">÷ '+(den.v===null?'—':esc(fmtVal(den.m,den.v)))+' '+esc(den.m.name)+(den.start?' at the start of the week':'')+'</div>'
+              : '<div class="rt-bden">No % set up for '+esc(K.name)+' yet</div>')
+        +'</div>'; });
+    const share=shareBarHtml(kids.map((k,i)=>({name:(lobOf(k)?LOB[lobOf(k)].label:k.name), v:effNum(k,cT), c:lobColor(k,i), lob:lobOf(k)})), 'Share of '+title.toLowerCase());
+    return '<div class="sc-card sc-rate" style="border-left-color:'+color+'">'
+      +'<div class="eq-top"><h3 class="eq-title">'+esc(title)+'</h3>'+metricSrcBadge(R)+coBadge+noteBadge(R,[wkKey(thisW),wkKey(lastW)])
+      +'<span class="eq-sp"></span><span title="'+esc(pmName(R.owner))+'">'+avatarHtml(resolvePerson(R.owner))+'</span></div>'
+      +'<div class="rt-grid">'+main+(boxes.length?'<div class="rt-side"><div class="rt-boxes">'+boxes.join('')+'</div>'+share+'</div>':'')+'</div>'
+      +'<div class="sc-foot">'+mxTrend(R,rv,rl,fmtRate)+'<span>'
+      +(N?'<a class="sc-open" href="#" onclick="event.preventDefault();openMetricChart(\''+N.id+'\')">'+esc(N.name)+' history</a> &middot; ':'')
+      +'<a class="sc-open" href="#" onclick="event.preventDefault();openMetricChart(\''+R.id+'\')">History &amp; graph →</a></span></div>'
+      +'</div>';
+  }
+  /* what the scorecard shows inside something else instead of as its own card */
+  function mxAbsorbed(all){
+    if(mxClassic) return {};
+    const vis={}; all.forEach(m=>{ vis[m.id]=1; });
+    const out={};
+    all.forEach(m=>{ if(m.rateCard && isCalc(m)) rateAbsorbs(m).forEach(id=>{ out[id]=1; });
+      if(m.showUnder && m.showUnder!==m.id && vis[m.showUnder]) out[m.id]=1;
+      if(m.channelOf && vis[m.channelOf]) out[m.id]=1; });
+    return out;
   }
   let mxGroupMode='func';   // 'func' | 'owner' | 'all' | 'trends' (Leadership and Admin)
   function setMxGroup(v){ mxGroupMode = (v===true)?'owner':(v===false)?'all':v; renderMetrics(); }
@@ -4008,13 +4435,26 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       if(startVal!==null && cur!==null && !(goal===''||goal===null||isNaN(Number(goal))) && Number(goal)>startVal){
         const p=Math.max(0,Math.min(1,(cur-startVal)/(Number(goal)-startVal)));
         behind = p < paceFrac-0.005;
+        /* a herd that rolls up from wireline and wireless shows each one's gain in its own colour */
+        let fillHtml='<div class="cg-fill" style="width:'+(p*100)+'%"></div>', legendHtml='';
+        const lobKids=(!mxClassic && isRollup(herd))?rollupKids(herd).filter(k=>LOB[lobOf(k)]):[];
+        if(lobKids.length){ const segs=[];
+          lobKids.forEach(k=>{ let ks=metricStart(k,qk); if(ks===null) ks=cgLatestAt(k,runStart); const kc=cgLatestAt(k,runEnd);
+            if(ks===null||kc===null) return; segs.push({k, gain:kc-ks}); });
+          /* the fill always ends where the cow is; each side gets its share of the herd's gain */
+          const up=segs.reduce((a,sg)=>a+Math.max(0,sg.gain),0); let acc=0;
+          segs.forEach(sg=>{ sg.w = up>0 ? p*Math.max(0,sg.gain)/up : 0; sg.left=acc; acc+=sg.w; });
+          if(segs.length && up>0){
+            fillHtml=segs.map((sg,i)=>'<div class="cg-fill cg-seg'+(i===0?' first':'')+'" style="left:'+(sg.left*100)+'%;width:'+(sg.w*100)+'%;background:'+LOB[lobOf(sg.k)].color+'" title="'+esc(sg.k.name)+' '+(sg.gain<0?'−':'+')+esc(fmtVal(sg.k,Math.abs(sg.gain)))+' this quarter"></div>').join('');
+            legendHtml='<div class="cg-legend">'+segs.map(sg=>'<span><i style="background:'+LOB[lobOf(sg.k)].color+'"></i>'+esc(LOB[lobOf(sg.k)].label)+' '+(sg.gain<0?'−':'+')+esc(fmtVal(sg.k,Math.abs(sg.gain)))+' this quarter</span>').join('')+'</div>';
+          } }
         trackHtml='<div class="cg-cowwrap"><div class="cg-track">'
-          +'<div class="cg-fill" style="width:'+(p*100)+'%"></div>'
+          +fillHtml
           +(paceFrac<0.98?'<div class="cg-pace" style="left:'+(paceFrac*100)+'%"></div>':'')
           +'<span class="cg-cow" style="left:'+Math.max(3,p*100)+'%" role="img" aria-label="Purple Cow"><span class="cg-cowval">'+esc(fmtVal(herd,cur))+'</span></span><span class="cg-flag">🚩</span></div>'
           +'<div class="cg-nums"><span title="Where the herd started this quarter">'+esc(fmtVal(herd,startVal))+' <span class="cg-startlbl">start</span></span>'
           +'<span class="cg-pct '+(behind?'bad':'good')+'">'+Math.round(p*100)+'% of the way · '+esc(herd.name)+'</span>'
-          +'<span><b>'+esc(fmtVal(herd,Number(goal)))+' 🎯</b></span></div></div>';
+          +'<span><b>'+esc(fmtVal(herd,Number(goal)))+' 🎯</b></span></div>'+legendHtml+'</div>';
       }
     }
     const done=(!r.partial && !r.future);
@@ -4051,16 +4491,20 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     all.forEach(normalizeMetric);
     /* a channel shows inside its roll-up, not as a loose card as well */
     const visIds={}; all.forEach(m=>{ visIds[m.id]=1; });
-    const list=all.filter(m=>{ const p=rollupParentOf(m); return !(p && visIds[p.id]); });
+    /* churn/breakage parts sit inside their rate card, tracked subs under the number they belong to,
+       and wireless-by-channel boxes in the By channel grid */
+    const absorbed=mxAbsorbed(all);
+    const list=all.filter(m=>{ if(absorbed[m.id]) return false; const p=rollupParentOf(m); return !(p && visIds[p.id]); });
     const ws=weekStarts(2,weekStartDay); const lastW=ws[0], thisW=ws[1];
     const gbtn=(mode,label)=>'<button class="btn '+(mxGroupMode===mode?'':'ghost')+' sm" onclick="setMxGroup(\''+mode+'\')">'+label+'</button>';
     if(mxGroupMode==='trends' && !canSeeTrends()) mxGroupMode='func';
-    const hasRolls=list.some(isRollup) && mxGroupMode!=='trends';
+    const hasRolls=list.some(x=>isRollup(x)||(x.rateCard&&isCalc(x))) && mxGroupMode!=='trends';
     const rollBtns = hasRolls ? '<span style="flex:1"></span><button class="btn ghost sm" onclick="setAllRolls(true)">Expand roll-ups</button><button class="btn ghost sm" onclick="setAllRolls(false)">Collapse roll-ups</button>' : '';
     const trendBtn = canSeeTrends() ? gbtn('trends','📊 Trends') : '';
     const nHidden=metricsStore.filter(x=>x && x.hidden && metricVisible(x)).length;
     const hidBtn = (nHidden && mxGroupMode!=='trends') ? '<button class="btn '+(mxShowHidden?'':'ghost')+' sm" onclick="toggleShowHidden()" title="Hidden metrics feed calculations and roll-ups but stay off the scorecard">'+(mxShowHidden?'Hide':'Show')+' hidden ('+nHidden+')</button>' : '';
-    const toggle='<div style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;align-items:center;">'+gbtn('func','By function')+gbtn('owner','By owner')+gbtn('all','All together')+trendBtn+hidBtn+rollBtns+'</div>';
+    const viewBtn = mxGroupMode!=='trends' ? '<button class="btn ghost sm" onclick="toggleMxClassic()" title="'+(mxClassic?'Go back to the layout with wireline and wireless':'See the scorecard the way it looked before wireline and wireless. Same numbers, older layout. Only changes it for you.')+'">'+(mxClassic?'New view':'Classic view')+'</button>' : '';
+    const toggle='<div style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;align-items:center;">'+gbtn('func','By function')+gbtn('owner','By owner')+gbtn('all','All together')+trendBtn+hidBtn+viewBtn+rollBtns+'</div>';
     if(mxGroupMode==='trends'){
       let h; _wvc={};
       try{ h=trendsHtml(); }
@@ -4997,6 +5441,11 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     mxSyncCowBtn();
     { const h=document.getElementById('mx-hidden'); if(h) h.checked = editing ? !!m.hidden : false; }
     { const ga=document.getElementById('mx-goalactual'); if(ga) ga.checked = editing ? !!m.goalFromActual : false; }
+    set('mx-lob', editing?(m.lob||''):'');
+    { const sp=document.getElementById('mx-showper'); if(sp) sp.checked = editing ? !!m.showPer : false; }
+    { const rc=document.getElementById('mx-ratecard'); if(rc) rc.checked = editing ? !!m.rateCard : false; }
+    { const gs=document.getElementById('mx-goalsum'); if(gs) gs.checked = editing ? !!m.goalSum : false; }
+    mxFillUnderPicker(editing?m:null); mxFillChannelPicker(editing?m:null);
     mxFillDeptSelect(editing?(m.dept||''):'');
     mxSyncSubs(editing?(m.sub||''):'');
     set('mx-goal', (editing && m.goal!==undefined && m.goal!==null)?m.goal:'');
@@ -5144,6 +5593,36 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     const p=metricsStore.find(x=>x.id===sel.value);
     note.innerHTML='Nests under <b>'+esc(p?p.name:'?')+'</b> on the scorecard and feeds its number. Keeps its own owner, target and source.';
   }
+  /* "Show it under" and "By channel" pickers */
+  function mxByName(a,b){ return String(a.name||'').toLowerCase().localeCompare(String(b.name||'').toLowerCase()); }
+  function mxFillUnderPicker(m){
+    const sel=document.getElementById('mx-under'); if(!sel) return; const me=m?m.id:'';
+    const opts=metricsStore.filter(x=>x && x.id!=='fnconfig' && x.id!==me && x.showUnder!==me).slice().sort(mxByName);
+    const cur=(m&&m.showUnder)||'';
+    sel.innerHTML='<option value="">Nothing — not shown under another metric</option>'
+      + opts.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name||'Untitled')+(x.dept?' · '+esc(x.dept):'')+'</option>').join('');
+    sel.value=opts.some(x=>x.id===cur)?cur:'';
+    mxUnderNote();
+  }
+  function mxUnderNote(){
+    const sel=document.getElementById('mx-under'), note=document.getElementById('mxUnderNote'), lab=document.getElementById('mxUnderName'), per=document.getElementById('mx-perwrap');
+    const p=(sel&&sel.value)?metricsStore.find(x=>x.id===sel.value):null;
+    if(per) per.style.display=p?'flex':'none';
+    if(lab) lab.textContent=p?singularLow(p.name):'that metric';
+    if(note) note.innerHTML = p
+      ? 'Shows inside <b>'+esc(p.name)+'</b>: as a card if it has a target, as a small tracked tile if not. Display only; it doesn’t add to '+esc(p.name)+'.'
+      : 'For numbers that belong to another one without adding to it, like TV subs under wireline relationships or mobile lines under wireless relationships.';
+  }
+  function mxFillChannelPicker(m){
+    const sel=document.getElementById('mx-channelof'); if(!sel) return; const me=m?m.id:'';
+    /* the channels of any wireline sales roll-up that sits beside a wireless one */
+    const wIds={}; metricsStore.forEach(x=>{ const h=x && channelHost(x); if(h) wIds[h.W.id]=1; });
+    const chans=metricsStore.filter(x=>x && x.id!=='fnconfig' && x.id!==me && !isRollup(x) && !isCalc(x) && rollupParentOf(x) && wIds[rollupParentOf(x).id]).slice().sort(mxByName);
+    const cur=(m&&m.channelOf)||'';
+    sel.innerHTML='<option value="">Not a channel box</option>'
+      + chans.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name||'Untitled')+' · '+esc(rollupParentOf(x).name||'')+'</option>').join('');
+    sel.value=chans.some(x=>x.id===cur)?cur:'';
+  }
   /* the channels ticked for this roll-up while the form is open; null until the form loads them */
   let mxRollTicks=null;
   function mxRollLoadTicks(m){ mxRollTicks={}; if(m) metricsStore.forEach(x=>{ if(x && x.parent===m.id && x.id!==m.id) mxRollTicks[x.id]=1; }); }
@@ -5274,6 +5753,12 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       company:document.getElementById('mx-company').checked,
       hidden:!!(document.getElementById('mx-hidden')||{}).checked,
       goalFromActual:!!(document.getElementById('mx-goalactual')||{}).checked,
+      lob:(document.getElementById('mx-lob')||{}).value||'',
+      showUnder:(function(){ const v=(document.getElementById('mx-under')||{}).value||''; return (v && v!==id)?v:''; })(),
+      showPer:!!(document.getElementById('mx-showper')||{}).checked,
+      channelOf:(function(){ const v=(document.getElementById('mx-channelof')||{}).value||''; return (v && v!==id)?v:''; })(),
+      rateCard:(source==='calc') && !!(document.getElementById('mx-ratecard')||{}).checked,
+      goalSum:(source==='rollup') && !!(document.getElementById('mx-goalsum')||{}).checked,
       dept:document.getElementById('mx-dept').value||'',
       sub:document.getElementById('mx-sub').value||'',
       goal: gv===''?'':Number(gv),
