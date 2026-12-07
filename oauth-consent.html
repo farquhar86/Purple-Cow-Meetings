@@ -116,7 +116,8 @@
   // OpenBot (Rei's agents) finishes sign-in on a local address of the computer it runs on.
   // Only these exact loopback return addresses are allowed; only a program on that same
   // computer can receive the code. OpenBot registers itself, so its client id changes.
-  const OPENBOT_REDIRECT_URIS = ['http://127.0.0.1:28417/mcp-auth', 'http://localhost:28417/mcp-auth'];
+  // The OpenBot phone app returns through its own app link (openbot://mcp-auth).
+  const OPENBOT_REDIRECT_URIS = ['http://127.0.0.1:28417/mcp-auth', 'http://localhost:28417/mcp-auth', 'openbot://mcp-auth'];
 
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   const $ = (id) => document.getElementById(id);
