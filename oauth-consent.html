@@ -113,10 +113,10 @@
   const SUPABASE_ANON_KEY = 'sb_publishable_OVguZFResdKPD8Un4E9j3w_RH3WFlZS';
   // Claude's sign-in return addresses. Anything else is refused.
   const ALLOWED_REDIRECT_HOSTS = ['claude.ai', 'claude.com'];
-  // OpenBot (Rei's agents). Allowed only for its own registered OAuth client and its exact return address.
-  const OPENBOT_CLIENT_ID = '30a88141-47c2-4d79-b014-a9fb55a83e58';
-  const OPENBOT_REDIRECT_URI = 'http://127.0.0.1:28417/mcp-auth';
-  let requestClientId = null;
+  // OpenBot (Rei's agents) finishes sign-in on a local address of the computer it runs on.
+  // Only these exact loopback return addresses are allowed; only a program on that same
+  // computer can receive the code. OpenBot registers itself, so its client id changes.
+  const OPENBOT_REDIRECT_URIS = ['http://127.0.0.1:28417/mcp-auth', 'http://localhost:28417/mcp-auth'];
 
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   const $ = (id) => document.getElementById(id);
@@ -131,7 +131,7 @@
 
   function hostAllowed(uri){
     try{
-      if (requestClientId === OPENBOT_CLIENT_ID && (uri === OPENBOT_REDIRECT_URI || String(uri).startsWith(OPENBOT_REDIRECT_URI + '?'))) return true;
+      if (OPENBOT_REDIRECT_URIS.some(a => uri === a || String(uri).startsWith(a + '?'))) return true;
       const h = new URL(uri).hostname.toLowerCase();
       return ALLOWED_REDIRECT_HOSTS.some(a => h === a || h.endsWith('.' + a));
     }catch(_){ return false; }
@@ -158,7 +158,6 @@
     const { data, error } = await sb.auth.oauth.getAuthorizationDetails(authId);
     if (error){ message('Couldn\'t continue', friendlyError(error)); return; }
     if (!data){ message('Couldn\'t continue', 'Go back to Claude and click Connect again.'); return; }
-    requestClientId = (data.client && (data.client.id || data.client.client_id)) || null;
     if (!('authorization_id' in data)){
       // Already approved before: send them straight back, but only to Claude.
       if (data.redirect_url && hostAllowed(data.redirect_url)) { location.href = data.redirect_url; return; }
