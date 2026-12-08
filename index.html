@@ -714,6 +714,12 @@
   .mx-note-sum .wk{font-weight:700;color:var(--heading);margin-right:6px;}
   .mx-note-sum .by{color:var(--muted);font-size:.78rem;margin-left:6px;}
   .mx-note-sum div+div{margin-top:6px;}
+  /* a meeting scorecard: write this week's comment right on the metric, mid-meeting */
+  .mx-note-edit{margin:0 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--lilac);font-size:.85rem;}
+  .mx-note-edit label{display:block;font-weight:700;color:var(--heading);margin-bottom:6px;}
+  .mx-note-edit textarea.mx-note-in{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;font-size:.85rem;line-height:1.35;background:var(--card);color:var(--ink);resize:vertical;min-height:34px;}
+  .mx-note-edit textarea.mx-note-in:focus{outline:none;border-color:var(--purple);}
+  .mx-note-edit .mx-note-by{display:block;color:var(--muted);font-size:.75rem;margin-top:3px;}
   .sc-top img,.sc-top .tm-initials{width:30px;height:30px;border-radius:50%;}
   .sc-num-row{display:flex;align-items:center;justify-content:space-between;gap:10px;}
   .sc-big-wrap{display:flex;align-items:baseline;gap:6px;min-width:0;}
@@ -3466,6 +3472,24 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
   function noteSummaryHtml(m,keys){ const list=notesFor(m,keys); if(!list.length) return '';
     return '<div class="mx-note-sum">'+list.map(x=>'<div><span class="wk">🗣️ Week of '+esc(noteWkLabel(x.k))+'</span>'
       +esc(x.n.text)+'<span class="by">'+esc(pmName(x.n.by))+'</span></div>').join('')+'</div>'; }
+  /* On a meeting scorecard, anyone who can edit the metric gets a box for the scorecard's
+     current week (the same week its number shows), so the context goes in during the meeting.
+     Last week's comment still shows below it to read. Everyone else just reads the comments. */
+  function mtgNoteHtml(m,wk){ const keys=noteKeysNow(); if(!canEditMetric(m)) return noteSummaryHtml(m,keys);
+    const cur=wkKey(wk), nn=metricNote(m,cur);
+    const byTxt = nn ? esc(pmName(nn.by))+(noteWhen(nn)?' · '+esc(noteWhen(nn)):'') : '';
+    const fid='mxnote-'+m.id;
+    return '<div class="mx-note-edit" onclick="event.stopPropagation()"><label for="'+esc(fid)+'">🗣️ Comment for the week of '+esc(noteWkLabel(cur))+'</label>'
+      +'<textarea id="'+esc(fid)+'" class="mx-note-in" rows="2" placeholder="Add context on this week&rsquo;s number…" oninput="noteGrow(this)" onchange="saveMtgMetricNote(\''+m.id+'\',\''+cur+'\',this)">'+esc(nn?nn.text:'')+'</textarea>'
+      +'<span class="mx-note-by">'+byTxt+'</span></div>'
+      + noteSummaryHtml(m,keys.filter(k=>k!==cur)); }
+  /* save from the meeting, then refresh the talking head on that row without re-drawing
+     the meeting (a re-draw would close the metric you're typing in) */
+  function saveMtgMetricNote(id,wk,el){ saveMetricNote(id,wk,el);
+    const m=metricsStore.find(x=>x.id===id); if(!m) return;
+    document.querySelectorAll('[id="mxsnap-'+id+'"] .rk-title').forEach(t=>{
+      const old=t.querySelector('.mx-note-ind'); if(old) old.remove();
+      const b=noteBadge(m,noteKeysNow()); if(b) t.insertAdjacentHTML('beforeend', b.trim()); }); }
   function saveMetricNote(id,wk,el){ const m=metricsStore.find(x=>x.id===id); if(!m || !canEditMetric(m) || !el) return;
     const text=String(el.value||'').trim(); const cur=metricNote(m,wk);
     if((cur?cur.text:'')===text) return;
@@ -7048,7 +7072,7 @@ Herd Life`;
     const list = metricSnapshotList(sec);
     const chooseBtn = (canCreate() && sec) ? '<button class="btn ghost sm" onclick="event.stopPropagation();openMetricPicker(\''+sec.id+'\')">⚙ Choose metrics</button>' : '';
     const topBar = '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">'
-      + '<span style="font-size:.8rem;color:var(--muted);">'+(custom?'Showing the metrics picked for this meeting.':(scope!==null?'Company goals plus the metrics owned by the people here.':'Company metrics — latest week vs goal.'))+' Click a metric for its graph.</span>'+chooseBtn+'</div>';
+      + '<span style="font-size:.8rem;color:var(--muted);">'+(custom?'Showing the metrics picked for this meeting.':(scope!==null?'Company goals plus the metrics owned by the people here.':'Company metrics — latest week vs goal.'))+' Click a metric for its graph and this week&rsquo;s comment.</span>'+chooseBtn+'</div>';
     if(!list.length){
       const msg = custom ? 'The metrics chosen here aren’t visible to you or were removed.'
         : 'No company metrics yet — press the <b>🐄 Company goal</b> button on a metric, or use <b>⚙ Choose metrics</b> to pick exactly which ones show in this meeting (great for 1-1s).';
@@ -7080,7 +7104,7 @@ Herd Life`;
         +'<span class="rk-title">'+dot+esc(m.name)+noteBadge(m,noteKeysNow())+'</span>'
         +av
         +'<span class="v" style="font-weight:700;">'+valHtml+'</span>'
-        +'</div><div class="rock-gantt">'+noteSummaryHtml(m,noteKeysNow())+chart+'</div></div>';
+        +'</div><div class="rock-gantt">'+mtgNoteHtml(m,wk)+chart+'</div></div>';
       }catch(err){ console.warn('metric row failed', m&&m.id, err); return '<div class="rock-row"><div class="rock-hd"><span class="rk-title">'+esc((m&&m.name)||'Metric')+'</span><span class="v" style="color:var(--muted);font-weight:400;">couldn’t load</span></div></div>'; }
     }).join(''); }
   /* pick which metrics appear in a meeting's scorecard section (e.g. one person's metrics for a 1-1) */
