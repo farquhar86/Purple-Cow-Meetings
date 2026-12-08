@@ -56,7 +56,7 @@ const INSTRUCTIONS = [
   "Dates are Atlantic time; metric weeks start on Sunday and are keyed by that Sunday's date.",
   "A task is off track when it is past its end date and not 100%. A priority is off track when",
   "any task is off track, and behind when its progress is more than 10 points under where the",
-  "timeline says it should be.",
+  "timeline says it should be (paced from the start of its quarter, or its first task if that's later).",
 ].join(" ");
 
 const cors: Record<string, string> = {
@@ -470,11 +470,15 @@ function isPlanBehind(p: Json, today: string): boolean {
 
 const isOffTrack = (e: Json, today: string) => !isComplete(e) && arr(e.plan).some((p) => isOverduePlan(p, today));
 
+// A priority carried over from last quarter is paced from the start of its quarter, not its first task.
 function isPrioBehind(e: Json, today: string): boolean {
   if (isComplete(e)) return false;
   const r = prioRange(e);
-  if (!r || today < r.min || today > r.max) return false;
-  const expected = (daysBetween(r.min, today) / (daysBetween(r.min, r.max) + 1)) * 100;
+  if (!r) return false;
+  const qs = quarterRange(str(e._quarter))?.start;
+  const min = qs && qs > r.min && qs <= r.max ? qs : r.min;
+  if (today < min || today > r.max) return false;
+  const expected = (daysBetween(min, today) / (daysBetween(min, r.max) + 1)) * 100;
   return prioPct(e) < expected - 10;
 }
 
