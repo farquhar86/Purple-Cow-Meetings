@@ -1673,48 +1673,6 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
   .hp-chg.up{color:var(--green);} .hp-chg.down{color:var(--red);}
   @media(max-width:760px){ .hp-grid{grid-template-columns:1fr 1fr;} .hp-card.wide{grid-template-columns:1fr;} }
   @media(max-width:440px){ .hp-grid{grid-template-columns:1fr;} .hp-split{grid-template-columns:1fr;} }
-  /* ---- Ask Claude panel (read-only helper; talks to the claude-connector function's /ask route) ---- */
-  #askFab{position:fixed;right:22px;bottom:22px;z-index:305;display:none;align-items:center;gap:9px;background:var(--purple);color:#fff;border:1.5px solid var(--ink);border-radius:999px;padding:9px 18px 9px 9px;min-height:46px;font-size:.92rem;font-weight:800;box-shadow:var(--hard);cursor:pointer;}
-  #askFab:hover{transform:translate(-1px,-1px);}
-  body.app-shell #askFab{display:flex;}
-  body.ask-open #askFab,body.presenting #askFab,body.presenting #askPanel{display:none !important;}
-  .ask-logo{width:30px;height:30px;border-radius:8px;background:url('round-up-logo.png') center/cover no-repeat;flex:0 0 auto;}
-  #askFab .ask-logo{width:26px;height:26px;border-radius:7px;}
-  #askPanel{position:fixed;top:0;right:0;bottom:0;width:min(440px,100vw);z-index:350;background:var(--card);border-left:1.5px solid var(--cardborder);box-shadow:-8px 0 28px rgba(34,21,49,.18);display:flex;flex-direction:column;transform:translateX(105%);visibility:hidden;transition:transform .22s ease,visibility .22s;}
-  body.ask-open #askPanel{transform:none;visibility:visible;}
-  .ask-hd{background:linear-gradient(135deg,#7421b5,#5a1790);color:#fff;padding:14px 14px 14px 16px;display:flex;align-items:center;gap:12px;}
-  .ask-title{font-family:var(--font-display);font-size:1.5rem;line-height:1.1;letter-spacing:.3px;}
-  .ask-sub{font-size:.8rem;opacity:.9;}
-  .ask-x{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:10px;width:40px;height:40px;font-size:1rem;cursor:pointer;flex:0 0 auto;}
-  .ask-x:first-of-type{margin-left:auto;}
-  .ask-x:hover{background:rgba(255,255,255,.28);}
-  .ask-log{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:14px;background:var(--bg);}
-  .ask-empty{background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:14px;font-size:.92rem;color:var(--muted);}
-  .ask-empty b{color:var(--heading);}
-  .ask-me{align-self:flex-end;max-width:85%;background:var(--lilac-2);border:1.5px solid var(--cardborder);border-radius:14px 14px 4px 14px;padding:9px 13px;font-weight:600;font-size:.92rem;white-space:pre-wrap;overflow-wrap:anywhere;}
-  .ask-cl{display:flex;gap:10px;align-items:flex-start;}
-  .ask-cl .ask-logo{width:28px;height:28px;margin-top:2px;}
-  .ask-bub{flex:1;min-width:0;background:var(--card);border:1.5px solid var(--cardborder);border-radius:4px 14px 14px 14px;box-shadow:var(--hard);padding:11px 14px;font-size:.92rem;overflow-wrap:anywhere;}
-  .ask-bub p{margin:0 0 8px;}.ask-bub p:last-child{margin-bottom:0;}
-  .ask-bub ul,.ask-bub ol{margin:0 0 8px;padding-left:20px;}.ask-bub li{margin:2px 0;}
-  .ask-bub a{color:var(--purple);font-weight:700;}
-  .ask-bub.err{background:var(--gold-bg);border-color:var(--gold-line);box-shadow:none;}
-  .ask-src{margin-top:9px;font-size:.78rem;color:var(--muted);}
-  .ask-wait{color:var(--muted);font-size:.88rem;}
-  .ask-wait i{display:inline-block;width:6px;height:6px;margin-left:3px;border-radius:50%;background:var(--purple);animation:askDot 1s infinite ease-in-out;}
-  .ask-wait i:nth-child(2){animation-delay:.15s;}.ask-wait i:nth-child(3){animation-delay:.3s;}
-  @keyframes askDot{0%,80%,100%{opacity:.25}40%{opacity:1}}
-  .ask-chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:10px 16px 2px;border-top:1px solid var(--line);background:var(--card);}
-  .ask-chips button{flex:0 0 auto;white-space:nowrap;border:1.5px solid var(--cardborder);background:var(--lilac);color:var(--heading);border-radius:999px;padding:7px 12px;font-size:.8rem;font-weight:700;cursor:pointer;}
-  .ask-chips button:hover{background:var(--lilac-2);}
-  .ask-form{display:flex;gap:8px;padding:10px 16px 6px;background:var(--card);}
-  .ask-form input{flex:1;min-width:0;font-size:16px;border:1.5px solid var(--cardborder);border-radius:12px;padding:10px 12px;background:var(--bg);color:var(--ink);}
-  .ask-form .btn{border-radius:12px;}
-  .ask-form .btn:disabled{opacity:.55;cursor:default;}
-  .ask-foot{padding:4px 16px 12px;font-size:.78rem;color:var(--muted);background:var(--card);}
-  @media(max-width:760px){#askFab{right:14px;bottom:14px;}}
-  @media(prefers-reduced-motion:reduce){#askPanel{transition:none;}.ask-wait i{animation:none;opacity:.6;}}
-  @media print{#askFab,#askPanel{display:none !important;}}
 </style>
 </head>
 <body>
@@ -2818,24 +2776,6 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     </div>
   </div>
 </div>
-
-<!-- ====================== ASK CLAUDE (read-only helper panel, logged-in screens only) ====================== -->
-<button id="askFab" class="no-print" onclick="askOpen()"><span class="ask-logo" aria-hidden="true"></span>Ask Claude</button>
-<section id="askPanel" class="no-print" aria-label="Ask Claude" aria-hidden="true">
-  <div class="ask-hd">
-    <span class="ask-logo" style="width:36px;height:36px;" aria-hidden="true"></span>
-    <div><div class="ask-title">Ask Claude</div><div class="ask-sub">Ask anything about Round Up</div></div>
-    <button class="ask-x" onclick="askNew()" title="Start a new conversation" aria-label="Start a new conversation">↺</button>
-    <button class="ask-x" onclick="askClose()" title="Close" aria-label="Close">✕</button>
-  </div>
-  <div class="ask-log" id="askLog" aria-live="polite"></div>
-  <div class="ask-chips" id="askChips"></div>
-  <form class="ask-form" onsubmit="event.preventDefault();askSubmit();">
-    <input id="askInput" autocomplete="off" maxlength="2000" placeholder="Ask about priorities, metrics, to-dos, meetings…" aria-label="Your question">
-    <button class="btn" id="askSend" type="submit">Ask</button>
-  </form>
-  <div class="ask-foot">🔒 Claude only sees what you can see in Round Up and can&rsquo;t change anything. Check the numbers before you act on them.</div>
-</section>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- Quill rich-text editor + live cursors (for Google-Docs-style co-editing of issue notes) -->
@@ -8284,7 +8224,7 @@ Herd Life`;
       } else { err.textContent='Incorrect password. Try again.'; }
     }
   }
-  function logout(){ try{ askReset(); }catch(e){} reviewUnlocked=false; myRole='admin'; myEmail=''; metricsLoaded=false; mtgLoaded=false; curMtgId=null; stopMtgPolling(); applyRoleUI(); try{ sessionStorage.removeItem(KEY+'_unlocked'); }catch(e){} document.body.classList.remove('presenting'); presenting=false; prioOpenId=null; if(USE_DB&&sb&&sb.auth) sb.auth.signOut(); showScreen('login'); window.scrollTo({top:0}); }
+  function logout(){ reviewUnlocked=false; myRole='admin'; myEmail=''; metricsLoaded=false; mtgLoaded=false; curMtgId=null; stopMtgPolling(); applyRoleUI(); try{ sessionStorage.removeItem(KEY+'_unlocked'); }catch(e){} document.body.classList.remove('presenting'); presenting=false; prioOpenId=null; if(USE_DB&&sb&&sb.auth) sb.auth.signOut(); showScreen('login'); window.scrollTo({top:0}); }
   function updateFab(){
     const b=document.getElementById('mgrBtn');
     if(b){ b.style.display = (screen==='login') ? 'none' : 'inline-block';
@@ -10579,81 +10519,6 @@ Herd Life`;
     const byId={}; meetings.forEach(m=>byId[m.id]=m);
     store={ activeId: byId[store.activeId]?store.activeId:meetings[0].id, meetings };
   }
-  /* ===== Ask Claude =====
-     A read-only helper panel on every logged-in screen. It posts the conversation to the
-     claude-connector Edge Function's /ask route with the person's own session token, so Claude
-     only sees what they can see here and can't change anything. The conversation lives only in
-     this page (gone on refresh or log out). Turning it on (API key): ASK-CLAUDE-SETUP.md */
-  const ASK_URL = SUPABASE_URL + '/functions/v1/claude-connector/ask';
-  const ASK_SUGGEST = ['Which priorities are off track?', 'What’s on my plate this week?', 'How are my priorities doing?', 'How did the company metrics do last week?'];
-  let askMsgs = [], askBusy = false, askGen = 0;
-  function askEl(id){ return document.getElementById(id); }
-  function askOpen(){
-    document.body.classList.add('ask-open'); askEl('askPanel').setAttribute('aria-hidden','false');
-    if(!askEl('askChips').childElementCount) askEl('askChips').innerHTML = ASK_SUGGEST.map(q=>'<button type="button" onclick="askSubmit(this.textContent)">'+esc(q)+'</button>').join('');
-    if(!askMsgs.length && !askBusy) askRenderEmpty();
-    setTimeout(()=>{ try{ askEl('askInput').focus({preventScroll:true}); }catch(e){} }, 230);
-  }
-  function askClose(){ document.body.classList.remove('ask-open'); askEl('askPanel').setAttribute('aria-hidden','true'); }
-  function askNew(){ askGen++; askMsgs=[]; askBusy=false; askEl('askSend').disabled=false; askRenderEmpty(); }
-  function askReset(){ askNew(); askClose(); }   // on log out: nothing from the last person stays on screen
-  function askRenderEmpty(){
-    const first = (myEmail||'').split('@')[0].split(/[._-]/)[0];
-    const name = first ? ' '+first.charAt(0).toUpperCase()+first.slice(1) : '';
-    askEl('askLog').innerHTML = '<div class="ask-empty"><b>Hi'+esc(name)+'!</b> Ask me about priorities, metrics, to-dos, issues or meetings. I only see what you can see in Round Up, and I can only read, not change anything.</div>';
-  }
-  // Tiny, safe formatter for Claude's replies: escapes everything, then allows **bold**, bullet
-  // and numbered lists, paragraphs and https links.
-  function askMd(src){
-    const inline = t => esc(t).replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
-    let html = '', list = null;
-    const close = () => { if(list){ html += '</'+list+'>'; list = null; } };
-    String(src||'').split('\n').forEach(line=>{
-      const t = line.trim(); let m;
-      if(!t){ close(); return; }
-      if((m = t.match(/^[-*•]\s+(.*)$/))){ if(list!=='ul'){ close(); html += '<ul>'; list = 'ul'; } html += '<li>'+inline(m[1])+'</li>'; return; }
-      if((m = t.match(/^\d+[.)]\s+(.*)$/))){ if(list!=='ol'){ close(); html += '<ol>'; list = 'ol'; } html += '<li>'+inline(m[1])+'</li>'; return; }
-      close(); html += '<p>'+inline(t.replace(/^#+\s*/,''))+'</p>';
-    });
-    close(); return html;
-  }
-  function askScroll(){ const l = askEl('askLog'); l.scrollTop = l.scrollHeight; }
-  async function askSubmit(text){
-    const input = askEl('askInput');
-    const q = String(text!=null ? text : input.value).trim();
-    if(!q || askBusy) return;
-    const log = askEl('askLog'), gen = askGen;
-    input.value = '';
-    if(!askMsgs.length) log.innerHTML = '';
-    askMsgs.push({role:'user', content:q});
-    log.insertAdjacentHTML('beforeend', '<div class="ask-me">'+esc(q)+'</div><div class="ask-cl" id="askPending"><span class="ask-logo"></span><div class="ask-bub"><span class="ask-wait">Looking through Round Up<i></i><i></i><i></i></span></div></div>');
-    askScroll(); askBusy = true; askEl('askSend').disabled = true;
-    let html;
-    try{
-      if(!USE_DB) throw new Error('Ask Claude needs the shared database.');
-      const {data} = await sb.auth.getSession();
-      const token = data && data.session && data.session.access_token;
-      if(!token) throw new Error('Please log in again.');
-      const res = await fetch(ASK_URL, {method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+token,'apikey':SUPABASE_ANON_KEY}, body:JSON.stringify({messages:askMsgs.slice(-12)})});
-      let j; try{ j = await res.json(); }catch(e){ j = null; }
-      if(res.status===401) throw new Error('Please log in again.');
-      if(!res.ok || !j || !j.answer) throw new Error((j && (j.error || j.message)) || ('Ask Claude isn’t answering (status '+res.status+'). Is the claude-connector function deployed?'));
-      if(gen!==askGen) return;
-      askMsgs.push({role:'assistant', content:j.answer});
-      const src = (j.looked_at||[]).length ? '<div class="ask-src">Looked at: '+esc(j.looked_at.join(', '))+'</div>' : '';
-      html = '<div class="ask-cl"><span class="ask-logo"></span><div class="ask-bub">'+askMd(j.answer)+src+'</div></div>';
-    }catch(e){
-      if(gen!==askGen) return;
-      askMsgs.pop(); // drop the unanswered question so asking again starts clean
-      html = '<div class="ask-cl"><span class="ask-logo"></span><div class="ask-bub err">'+esc((e && e.message) || 'Something went wrong.')+'</div></div>';
-    }finally{
-      if(gen===askGen){ askBusy = false; askEl('askSend').disabled = false; }
-    }
-    const p = askEl('askPending'); if(p) p.outerHTML = html; else log.insertAdjacentHTML('beforeend', html);
-    askScroll();
-  }
-  document.addEventListener('keydown', e=>{ if(e.key==='Escape' && document.body.classList.contains('ask-open') && askEl('askPanel').contains(document.activeElement)) askClose(); });
-
   (async function init(){
     loadMetricsLocal(); loadWeekStart(); loadMtgLocal(); loadVisionLocal();
     if(USE_DB){
