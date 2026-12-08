@@ -1029,6 +1029,13 @@
   .mtg-prigroup-hd .nm{font-weight:700;font-size:.86rem;color:var(--heading);}
   .mtg-prigroup-hd .cnt{margin-left:auto;font-size:.72rem;font-weight:700;color:var(--muted);background:var(--lilac);border-radius:999px;padding:1px 9px;}
   .mtg-prigroup-hd .rolled{font-size:.7rem;font-weight:600;color:var(--muted);border:1px dashed var(--line);border-radius:999px;padding:1px 8px;}
+  .disney-prompt{background:var(--lilac);border:1.5px solid var(--purple);border-radius:12px;padding:14px 16px;margin-bottom:14px;}
+  .disney-q{font-size:1rem;font-weight:700;color:var(--heading);line-height:1.4;}
+  .disney-answers{margin-bottom:6px;}
+  .disney-disc{margin-top:16px;background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:14px 16px;}
+  .disney-disc-hd{font-family:var(--font-display);font-weight:400;letter-spacing:.015em;font-size:1.02rem;color:var(--heading);margin-bottom:6px;}
+  .disney-steps{margin:0;padding-left:20px;color:var(--ink);font-size:.9rem;line-height:1.55;}
+  .disney-steps li{margin-bottom:6px;}
   .mx-grip{cursor:grab;color:var(--muted);margin-right:6px;font-size:.85rem;flex:none;user-select:none;}
   .mx-grip:hover{color:var(--purple);}
   .mx-grip:active{cursor:grabbing;}
@@ -1998,6 +2005,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       <option value="metrics">Metrics snapshot</option>
       <option value="qpriorities">This quarter's priorities (with Gantt)</option>
       <option value="qpriOwners">Quarterly Priority Items — grouped by owner</option>
+      <option value="disney">Disney exercise — everyone answers a prompt, then discuss</option>
     </select>
     <div id="secQuarterRow" style="display:none;margin-top:10px;">
       <label style="display:block;">Quarter</label>
@@ -2016,6 +2024,11 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
         <option value="custom">Choose specific people…</option>
       </select>
       <div id="secPeopleList" style="display:none;margin-top:8px;max-height:170px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px;"></div>
+    </div>
+    <div id="secDisneyRow" style="display:none;margin-top:10px;">
+      <label style="display:block;">Prompt everyone answers first</label>
+      <select id="sec-disney-preset" style="width:100%;" onchange="secDisneyPresetChanged()"></select>
+      <textarea id="sec-disney-custom" rows="3" style="width:100%;margin-top:8px;display:none;" placeholder="Write the prompt the team will each answer…"></textarea>
     </div>
     <p class="block-desc" id="secTypeNote" style="margin-top:6px;font-size:.78rem;"></p>
     <div class="lock-err" id="secErr"></div>
@@ -6669,6 +6682,8 @@ Herd Life`;
       body = renderQuarterOwnerItems(m,sec);
     } else if(sec.type==='vision'){
       body = visionDisplayHtml();
+    } else if(sec.type==='disney'){
+      body = renderDisney(m,sec,canEdit);
     }
     const tools = '<button class="btn ghost sm" title="Refresh this section" onclick="event.stopPropagation();refreshSection(\''+sec.id+'\')">↻</button>'
       + (canEdit
@@ -7178,6 +7193,30 @@ Herd Life`;
     }).join('');
   }
   function toggleRock(id){ const el=document.getElementById(id); if(el) el.classList.toggle('open'); }
+  /* Disney exercise: everyone answers the section's prompt (one real moment), then the
+     group reads them and works through the Disney-style follow-ups together. Responses
+     reuse the notes machinery (one entry per person, per meeting occurrence). */
+  function renderDisney(m, sec, canEdit){
+    const prompt = (sec && sec.prompt) || DISNEY_PRESETS[0].q;
+    let h='<div class="disney-prompt"><div class="disney-tag">Everyone answers — before the group talks</div><div class="disney-q">'+esc(prompt)+'</div></div>';
+    const rows=itemsFor(sec.id,instKey()).slice().sort(byContributor);
+    h+='<div class="disney-answers">'+(rows.length
+      ? rows.map(it=>noteHtml(it,canEdit)).join('')
+      : '<div class="mtg-empty">No examples yet — everyone writes one real moment before the group talks it through.</div>')+'</div>';
+    if(canEdit){
+      h+='<div class="mtg-addrow"><textarea id="in-'+sec.id+'" rows="1" placeholder="Your example — a few sentences…" onkeydown="mtgNoteKey(event,\''+sec.id+'\')" onpaste="mtgNotePaste(event,\''+sec.id+'\')"></textarea>'
+        +'<input type="file" accept="image/*" id="imgin-'+sec.id+'" style="display:none" onchange="if(this.files[0])uploadNoteImage(\''+sec.id+'\',this.files[0]);this.value=\'\';">'
+        +'<button class="btn ghost sm" title="Attach an image" onclick="document.getElementById(\'imgin-'+sec.id+'\').click()">📎</button>'
+        +'<button class="btn sm" onclick="addNote(\''+sec.id+'\')">Add</button></div>';
+    }
+    h+='<div class="disney-disc"><div class="disney-disc-hd">Then, together as a group</div>'
+      +'<ol class="disney-steps">'
+      +'<li>Read through the examples, spot patterns, and pick one or two to dig into.</li>'
+      +'<li><b>If we handled this so well the herd member told a friend about it, what would they say we did?</b> Say it in the customer’s words.</li>'
+      +'<li><b>What’s one thing we could change to make that happen more often</b> — and what do we need from leadership to make it happen? Give it an owner and decide how you’ll know it helped.</li>'
+      +'</ol></div>';
+    return h;
+  }
 
   /* ===== Quarterly Priority Items — the quarter's rocks and their tasks, grouped by owner,
      showing only the people who are actually in this meeting. The quarter is picked when the
@@ -7946,10 +7985,29 @@ Herd Life`;
   }
   /* the quarter picker only makes sense for the by-owner section, so show it only there */
   /* want = the quarter to select once the list is built; leave it out to keep what's selected now */
+  /* Disney exercise — preset prompts the team can pick from, plus a custom option */
+  const DISNEY_PRESETS=[
+    {key:'moment', title:'Disney moment', q:'Think of a recent time when a herd member was frustrated or unsure what would happen next. What happened, and what did they need from us in that moment? A few sentences is enough.'},
+    {key:'realcase', title:'Walk through a real case', q:'Show us a case that should’ve been easy. Where did it get harder than it needed to?'},
+    {key:'workaround', title:'Find the workaround', q:'What do you do manually every week to make things work? What should we fix at the source?'},
+    {key:'growth', title:'Imagine the next stage of growth', q:'If we added 10,000 herd members tomorrow, what would break first? What are you already seeing that makes you think that?'}
+  ];
+  function secDisneyEnsurePopulated(){ const sel=document.getElementById('sec-disney-preset'); if(!sel||sel.options.length) return;
+    sel.innerHTML=DISNEY_PRESETS.map(p=>'<option value="'+p.key+'">'+esc(p.title)+'</option>').join('')+'<option value="custom">Custom…</option>'; }
+  function secDisneyPresetChanged(){ const sel=document.getElementById('sec-disney-preset'); const ta=document.getElementById('sec-disney-custom'); if(!sel||!ta) return; ta.style.display=(sel.value==='custom')?'block':'none'; }
+  function secDisneySet(prompt){ secDisneyEnsurePopulated(); const sel=document.getElementById('sec-disney-preset'); const ta=document.getElementById('sec-disney-custom'); if(!sel||!ta) return;
+    const match=DISNEY_PRESETS.find(p=>p.q===prompt);
+    if(prompt && !match){ sel.value='custom'; ta.value=prompt; ta.style.display='block'; }
+    else { sel.value=match?match.key:DISNEY_PRESETS[0].key; ta.value=''; ta.style.display='none'; } }
+  function secDisneyPrompt(){ const sel=document.getElementById('sec-disney-preset'); const ta=document.getElementById('sec-disney-custom');
+    if(!sel) return DISNEY_PRESETS[0].q;
+    if(sel.value==='custom'){ const v=((ta&&ta.value)||'').trim(); return v||DISNEY_PRESETS[0].q; }
+    const p=DISNEY_PRESETS.find(x=>x.key===sel.value); return p?p.q:DISNEY_PRESETS[0].q; }
   function secTypeChanged(want,wantFilter){
     const type=document.getElementById('sec-type').value;
     // "whose priorities" picker shows for the two quarterly-priority section types
     const pr=document.getElementById('secPeopleRow'); if(pr) pr.style.display=(type==='qpriorities'||type==='qpriOwners')?'block':'none';
+    const dz=document.getElementById('secDisneyRow'); if(dz){ dz.style.display=(type==='disney')?'block':'none'; if(type==='disney'){ secDisneyEnsurePopulated(); secDisneyPresetChanged(); } }
     if(wantFilter!==undefined){ const f=document.getElementById('sec-taskfilter'); if(f) f.value=(wantFilter==='all'?'all':'window'); }
     const row=document.getElementById('secQuarterRow'); if(!row) return;
     const on=(type==='qpriOwners');
@@ -7982,14 +8040,16 @@ Herd Life`;
   function openAddSection(){ document.getElementById('sec-id').value=''; document.getElementById('sec-title').value=''; document.getElementById('sec-type').value='notes';
     document.getElementById('secModalTitle').textContent='➕ Add a section'; document.getElementById('secSaveLabel').textContent='Add section';
     const pm=document.getElementById('sec-people-mode'); if(pm) pm.value='attendees'; const pl=document.getElementById('secPeopleList'); if(pl){ pl.style.display='none'; pl.innerHTML=''; }
-    document.getElementById('secErr').textContent=''; secTypeChanged('','window'); document.getElementById('mtgSecModal').classList.add('show'); }
+    document.getElementById('secErr').textContent=''; secTypeChanged('','window'); secDisneySet(''); document.getElementById('mtgSecModal').classList.add('show'); }
   function openEditSection(sid){ const m=mtgsStore.find(x=>x.id===curMtgId); if(!m) return; const sec=(m.sections||[]).find(s=>s.id===sid); if(!sec) return;
     document.getElementById('sec-id').value=sid; document.getElementById('sec-title').value=sec.title||''; document.getElementById('sec-type').value=sec.type||'notes';
     document.getElementById('secModalTitle').textContent='✎ Edit section'; document.getElementById('secSaveLabel').textContent='Save changes';
     const pm=document.getElementById('sec-people-mode'); const pl=document.getElementById('secPeopleList');
     if(Array.isArray(sec.people) && sec.people.length && !sec.everyone){ if(pm) pm.value='custom'; if(pl) pl.style.display='block'; secPeoplePopulate(sec.people); }
     else { if(pm) pm.value=sec.everyone?'all':'attendees'; if(pl){ pl.style.display='none'; pl.innerHTML=''; } }
-    document.getElementById('secErr').textContent=''; secTypeChanged(sec.quarterId||'',sec.taskFilter||'window'); document.getElementById('mtgSecModal').classList.add('show'); }
+    document.getElementById('secErr').textContent=''; secTypeChanged(sec.quarterId||'',sec.taskFilter||'window');
+    if((sec.type||'')==='disney') secDisneySet(sec.prompt||'');
+    document.getElementById('mtgSecModal').classList.add('show'); }
   function closeAddSection(){ document.getElementById('mtgSecModal').classList.remove('show'); }
   function saveAddSection(){ const m=mtgsStore.find(x=>x.id===curMtgId); if(!m) return;
     const title=document.getElementById('sec-title').value.trim(); if(!title){ document.getElementById('secErr').textContent='Give the section a title.'; return; }
@@ -8001,15 +8061,18 @@ Herd Life`;
     if(type==='qpriorities'||type==='qpriOwners'){ const mode=(document.getElementById('sec-people-mode')||{}).value;
       if(mode==='all') everyone=true;
       if(mode==='custom'){ const sel=Array.from(document.querySelectorAll('#secPeopleList input.sec-person:checked')).map(c=>c.value); people=sel.length?sel:null; } }
+    const prompt=(type==='disney') ? secDisneyPrompt() : null;   // the Disney exercise's rep prompt
     if(!m.sections) m.sections=[];
     if(sid){ const sec=m.sections.find(s=>s.id===sid); if(sec){ sec.title=title; sec.type=type;
       if(quarterId===null) delete sec.quarterId; else sec.quarterId=quarterId;
       if(taskFilter===null) delete sec.taskFilter; else sec.taskFilter=taskFilter;
       if(people===null) delete sec.people; else sec.people=people;
-      if(everyone) sec.everyone=true; else delete sec.everyone; } }
+      if(everyone) sec.everyone=true; else delete sec.everyone;
+      if(prompt===null) delete sec.prompt; else sec.prompt=prompt; } }
     else { const sec={id:'s'+Date.now().toString(36), type, title};
       if(quarterId!==null) sec.quarterId=quarterId; if(taskFilter!==null) sec.taskFilter=taskFilter;
-      if(people!==null) sec.people=people; if(everyone) sec.everyone=true; m.sections.push(sec); }
+      if(people!==null) sec.people=people; if(everyone) sec.everyone=true;
+      if(prompt!==null) sec.prompt=prompt; m.sections.push(sec); }
     saveMtgLocal(); dbUpsertMtg(m); closeAddSection(); renderMeetingView(); }
   function deleteSection(sid){ const m=mtgsStore.find(x=>x.id===curMtgId); if(!m) return;
     confirmModal('Remove this section from the meeting?', ()=>{ m.sections=(m.sections||[]).filter(s=>s.id!==sid); saveMtgLocal(); dbUpsertMtg(m);
