@@ -30,6 +30,7 @@ Browser (any teammate)  ─►  index.html on GitHub Pages (the whole app: HTML+
                                    └─►  Supabase Storage    ("meeting-uploads" bucket, note images)
 
 Claude  ─►  Supabase Edge Function "claude-connector" (read-only, signs in via Supabase OAuth Server ─► oauth-consent.html)
+Ask Claude panel (in the app)  ─►  "claude-connector" /ask route (read tools only, as the logged-in person)  ─►  Claude API
 
 Supabase Auth  ─►  Custom SMTP  ─►  Resend  ─►  sends invite / reset emails from @purplecowinternet.com
 ```
@@ -56,6 +57,7 @@ Supabase Auth  ─►  Custom SMTP  ─►  Resend  ─►  sends invite / reset
 | `manage-users-function.ts` | Supabase Edge Function code (paste into Supabase to deploy). |
 | `jira-status-function.ts` | Supabase Edge Function that looks up Jira ticket statuses (see `JIRA-SYNC-SETUP.md`). |
 | `claude-connector-function.ts` | Supabase Edge Function that lets Claude read the app and make a few updates (MCP connector). See `MCP-CONNECTOR-SETUP.md`. |
+| `ASK-CLAUDE-SETUP.md` | Turning on the in-app **Ask Claude** panel (API key secret, redeploying `claude-connector`, checks). |
 | `oauth-consent.html` | The "Claude wants to use Round Up" approval page the connector's sign-in sends people to. |
 | `supabase-role-rules.sql` | Makes the database enforce the app's role rules for Team users, and adds `ru_save_if_unchanged` + `connector_log` for the connector's updates. |
 | `supabase-role-rules-undo.sql` | Drops those role rules again (leaves the connector's pieces). |

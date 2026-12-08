@@ -23,6 +23,9 @@
 //   SUPABASE_ANON_KEY           the publishable key
 //   CONNECTOR_URL   (optional)  this function's public URL, if it ever differs from
 //                               <SUPABASE_URL>/functions/v1/claude-connector
+//   ANTHROPIC_API_KEY           (secret you add) switches on the app's Ask Claude panel, which
+//                               posts to <this URL>/ask. See ASK-CLAUDE-SETUP.md
+//   ASK_CLAUDE_MODEL (optional) model for Ask Claude; default claude-sonnet-5-5
 //
 // "Verify JWT" must be OFF (Edge Functions ▸ claude-connector ▸ Settings). This function checks
 // the token itself, and it has to answer signed-out requests with the sign-in details Claude needs.
@@ -41,7 +44,7 @@ const AUTH_SERVER = `${SUPABASE_URL}/auth/v1`;
 const APP_URL = "https://farquhar86.github.io/Purple-Cow-Meetings/";
 const TZ = "America/Halifax";
 
-const SERVER_INFO = { name: "round-up", title: "Round Up", version: "0.4.0" };
+const SERVER_INFO = { name: "round-up", title: "Round Up", version: "0.5.0" };
 const PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
 const INSTRUCTIONS = [
@@ -2261,6 +2264,158 @@ TOOLS.push(
 );
 
 // ============================================================================================
+// Ask Claude (in the app)
+//
+// The app's "Ask Claude" panel posts here (…/claude-connector/ask) with the signed-in person's own
+// session token. Claude answers with only the read tools above, run as that person, so it sees
+// exactly what they can see in the app (Team-role rules and meeting privacy included) and can't
+// change anything. The write tools are never offered to it.
+//
+// Needs one secret: ANTHROPIC_API_KEY (Edge Functions ▸ Secrets). Without it the panel says Ask
+// Claude isn't switched on yet. Optional: ASK_CLAUDE_MODEL to try a different model.
+// Each question is logged (who, how many rounds, tokens used) in the function's Logs tab, never
+// the question or answer itself. Setup: ASK-CLAUDE-SETUP.md
+// ============================================================================================
+
+const ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY") || "";
+const ASK_MODEL = Deno.env.get("ASK_CLAUDE_MODEL") || "claude-sonnet-5-5";
+const ANTHROPIC_VERSION = "2026-10-21";
+const ASK_MAX_ROUNDS = 8;        // tool-use rounds Claude gets for one question
+const ASK_MAX_TURNS = 12;        // earlier messages of the conversation kept
+const ASK_MAX_QUESTION = 2000;   // characters in one question
+const ASK_MAX_RESULT = 60000;    // characters of one tool result passed to Claude
+
+const ASK_TOOLS = TOOLS.filter((t) => !t.write);
+
+// What the panel's "Looked at:" line calls each tool.
+const ASK_AREAS: Record<string, string> = {
+  who_am_i: "Your role", list_quarters: "Quarters", list_priorities: "Priorities", get_priority: "Priorities",
+  list_tasks: "Priorities", list_metrics: "Metrics", get_metric: "Metrics", list_todos: "To-Dos",
+  list_issues: "Issues", list_special_projects: "Special Projects", get_core_values: "Core Values",
+  list_recent_changes: "Recent changes", list_meetings: "Meetings", get_meeting: "Meetings",
+};
+
+function askSystem(me: Caller, today: string): string {
+  return [
+    `You are Claude, built into Round Up, Purple Cow Internet's planning app (${APP_URL}).`,
+    `You are answering ${me.email} (Round Up role: ${me.role}). Today is ${today}, Atlantic time.`,
+    "Round Up holds quarterly priorities (also called rocks) with their tasks and Definition of Done,",
+    "the weekly metrics scorecard, meetings and their agendas, to-dos from meetings, the issues board,",
+    "special projects and the core values page. 'Me', 'my' and 'I' mean the person asking.",
+    "Dates are Atlantic time; metric weeks start on Sunday and are keyed by that Sunday's date.",
+    "A task is off track when it is past its end date and not 100%. A priority is off track when",
+    "any task is off track, and behind when its progress is more than 10 points under where the",
+    "timeline says it should be (paced from the start of its quarter, or its first task if that's later).",
+    "",
+    "How to answer:",
+    "- Use the tools to look things up. Answer only from what they return; never guess numbers, names or dates.",
+    "- You can only read. If someone asks you to change something, say you can't, and tell them where in Round Up to do it.",
+    "- The tools only show what this person is allowed to see. If something isn't there, say you can't find it",
+    "  and that it may be outside what their role can see. Never suggest ways around that.",
+    "- Lead with the answer in one sentence, then the detail. Keep it short: this is a small side panel.",
+    "- Plain text only: short paragraphs, '- ' bullet lists and **bold**. No headings, tables, code or emoji.",
+    "- Use people's names rather than email addresses where you can. Canadian spelling; Purple Cow spells it Fibre.",
+    "- Only talk about Round Up and the work in it. For anything else, say this panel is for Round Up questions.",
+  ].join("\n");
+}
+
+const askToolDefs = () =>
+  ASK_TOOLS.map((t, i) => ({
+    name: t.name,
+    description: `${t.title}. ${t.description}`,
+    input_schema: t.inputSchema,
+    ...(i === ASK_TOOLS.length - 1 ? { cache_control: { type: "ephemeral" } } : {}),
+  }));
+
+// The conversation from the panel: [{ role: "user" | "assistant", content: "text" }, …], ending
+// with the new question. Anything else is dropped.
+function askConversation(body: Json): { role: string; content: string }[] | null {
+  const msgs = arr(body?.messages)
+    .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim())
+    .map((m) => ({ role: m.role, content: m.content.trim().slice(0, m.role === "user" ? ASK_MAX_QUESTION : 8000) }))
+    .slice(-ASK_MAX_TURNS);
+  while (msgs.length && msgs[0].role !== "user") msgs.shift();
+  // The API needs turns to alternate; keep the latest of any run of the same role.
+  const out: { role: string; content: string }[] = [];
+  for (const m of msgs) {
+    if (out.length && out[out.length - 1].role === m.role) out[out.length - 1] = m;
+    else out.push(m);
+  }
+  if (!out.length || out[out.length - 1].role !== "user") return null;
+  return out;
+}
+
+async function askClaude(body: Json, me: Caller): Promise<Response> {
+  if (!ANTHROPIC_API_KEY) {
+    return json({ error: "Ask Claude isn't switched on yet. An admin needs to add the API key in Supabase (see ASK-CLAUDE-SETUP.md)." }, 503);
+  }
+  const convo: Json[] | null = askConversation(body);
+  if (!convo) return json({ error: "Type a question first." }, 400);
+
+  const ctx = new Ctx(me);
+  const system = [{ type: "text", text: askSystem(me, ctx.today), cache_control: { type: "ephemeral" } }];
+  const tools = askToolDefs();
+  const lookedAt = new Set<string>();
+  const used = { input: 0, output: 0, cached: 0 };
+  let round = 0;
+
+  const finish = (answer: string) => {
+    console.log(`ask ${me.email} (${me.role}) rounds=${round} in=${used.input} cached=${used.cached} out=${used.output} model=${ASK_MODEL}`);
+    return json({ answer, looked_at: [...lookedAt] });
+  };
+
+  for (round = 1; round <= ASK_MAX_ROUNDS; round++) {
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": ANTHROPIC_API_KEY, "anthropic-version": ANTHROPIC_VERSION, "content-type": "application/json" },
+      body: JSON.stringify({ model: ASK_MODEL, max_tokens: 1500, system, tools, messages: convo }),
+    });
+    if (!r.ok) {
+      const detail = (await r.text()).slice(0, 500);
+      console.error(`ask: Claude API ${r.status}`, detail);
+      const msg = r.status === 429 || r.status === 529
+        ? "Claude is busy right now. Try again in a minute."
+        : r.status === 401 || r.status === 403
+        ? "Ask Claude's API key isn't working. An admin needs to check it in Supabase."
+        : "Claude couldn't answer that one. Try again in a minute.";
+      return json({ error: msg }, 502);
+    }
+    const res = await r.json();
+    used.input += res.usage?.input_tokens || 0;
+    used.output += res.usage?.output_tokens || 0;
+    used.cached += res.usage?.cache_read_input_tokens || 0;
+    const content = arr(res.content);
+    convo.push({ role: "assistant", content });
+
+    const calls = content.filter((b) => b?.type === "tool_use");
+    if (res.stop_reason !== "tool_use" || !calls.length) {
+      const text = content.filter((b) => b?.type === "text").map((b) => str(b.text)).join("\n").trim();
+      return finish(text || "I couldn't put an answer together for that. Try asking it another way.");
+    }
+
+    const results = await Promise.all(calls.map(async (b) => {
+      const tool = ASK_TOOLS.find((t) => t.name === b.name);
+      if (!tool) return { type: "tool_result", tool_use_id: b.id, content: `Unknown tool: ${b.name}`, is_error: true };
+      lookedAt.add(ASK_AREAS[tool.name] || tool.title);
+      try {
+        const out = JSON.stringify(await tool.run(b.input || {}, ctx));
+        const text = out.length > ASK_MAX_RESULT
+          ? out.slice(0, ASK_MAX_RESULT) + " …(cut off: too long. Narrow it with a filter if you need the rest.)"
+          : out;
+        return { type: "tool_result", tool_use_id: b.id, content: text };
+      } catch (e) {
+        const text = e instanceof ToolError ? e.message : `Something went wrong: ${String((e as Error)?.message || e)}`;
+        if (!(e instanceof ToolError)) console.error(`ask tool ${tool.name} failed`, e);
+        return { type: "tool_result", tool_use_id: b.id, content: text, is_error: true };
+      }
+    }));
+    convo.push({ role: "user", content: results });
+  }
+  round = ASK_MAX_ROUNDS;
+  return finish("That one needed more digging than I can do in one go. Try asking something narrower, like one department or one priority.");
+}
+
+// ============================================================================================
 // MCP over HTTP (stateless JSON responses; no server-sent streams needed for read tools)
 // ============================================================================================
 
@@ -2359,6 +2514,9 @@ export async function handler(req: Request): Promise<Response> {
   } catch {
     return json(rpcErr(null, -32700, "Parse error"), 400);
   }
+
+  // The app's Ask Claude panel (read-only, as the signed-in person).
+  if (path.endsWith("/ask")) return askClaude(body, me);
 
   if (Array.isArray(body)) {
     const replies = (await Promise.all(body.map((m) => handleRpc(m, me)))).filter((r) => r !== null);

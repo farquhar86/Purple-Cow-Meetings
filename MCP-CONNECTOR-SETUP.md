@@ -10,6 +10,10 @@ Connects Claude to Round Up so you can ask things like:
 - "Put 22.2 in Breakage % for last week." (stage 2)
 - "Add the Christmas gift boxes to my 1:1 with Brad." (stage 2)
 
+The same function also answers the app's **Ask Claude** panel (read-only, at `/ask`). That part
+needs its own API key; see `ASK-CLAUDE-SETUP.md`. Redeploying this function for either one
+redeploys both.
+
 **Stage 2 adds a few updates.** Claude can tick or update tasks, tick Definition of Done lines,
 add and tick off to-dos, move issue cards, enter weekly metric numbers and add items to a
 meeting's agenda. It checks with you
