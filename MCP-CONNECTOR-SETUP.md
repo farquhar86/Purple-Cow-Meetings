@@ -198,7 +198,8 @@ Not yet: creating or deleting priorities, changing owners or departments, or edi
 
 "Off track" and "behind" use the same rules as the app: off track means a task is past its
 end date and not at 100%, and behind means progress is more than 10 points under where the
-timeline says it should be.
+timeline says it should be. A priority's timeline starts on the first day of its quarter (or its
+first task, if that's later), so one carried over from last quarter isn't paced from July.
 
 ---
 
