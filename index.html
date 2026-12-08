@@ -1812,6 +1812,19 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     <input type="text" id="mm-theme" placeholder="e.g. The March to 100,000 Herd Members" />
     <label>Theme description / quarterly goal</label>
     <textarea id="mm-goal" placeholder="What this quarter is about and what success looks like…"></textarea>
+    <label style="margin-top:12px;display:block;">Intake form parts <span style="font-weight:400;color:var(--muted)">— what teams fill out this quarter</span></label>
+    <div style="display:flex;flex-direction:column;gap:5px;font-size:.92rem;margin-top:2px;">
+      <label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="mm-swot"> SWOT</label>
+      <label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="mm-ssk"> Start / Stop / Keep</label>
+      <label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="mm-bott"> Bottlenecks</label>
+      <label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="mm-innov"> Innovations</label>
+      <label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="mm-disney" onchange="mmDisneyToggle()"> Customer Moments (Disney exercise)</label>
+    </div>
+    <div id="mm-disney-wrap" style="display:none;margin-top:8px;">
+      <label>Prompt everyone answers</label>
+      <select id="mm-disney-preset" onchange="mmDisneyPresetChanged()" style="width:100%;"></select>
+      <textarea id="mm-disney-custom" rows="2" style="width:100%;margin-top:6px;display:none;" placeholder="Write the prompt the team will each answer…"></textarea>
+    </div>
     <div class="modal-actions">
       <button class="btn" onclick="saveMeetingModal()">Save quarter</button>
       <button class="btn ghost" onclick="closeMeetingModal()">Cancel</button>
@@ -2012,7 +2025,6 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       <option value="metrics">Metrics snapshot</option>
       <option value="qpriorities">This quarter's priorities (with Gantt)</option>
       <option value="qpriOwners">Quarterly Priority Items — grouped by owner</option>
-      <option value="disney">Disney exercise — everyone answers a prompt, then discuss</option>
     </select>
     <div id="secQuarterRow" style="display:none;margin-top:10px;">
       <label style="display:block;">Quarter</label>
@@ -2281,7 +2293,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       <input id="member" placeholder="e.g. Alex" />
       <span class="count" id="whoNote" style="color:var(--purple);font-weight:600;"></span>
     </div>
-    <nav class="nav">
+    <nav class="nav" id="formToc">
       <a href="#swot">SWOT</a>
       <a href="#ssk">Start / Stop / Keep</a>
       <a href="#bottlenecks">Bottlenecks</a>
@@ -2296,7 +2308,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     <div class="step-flow">
       <ol>
         <li>Pick your team and add your name.</li>
-        <li>Work through all four sections together as a team: SWOT, Start / Stop / Keep, Bottlenecks, and Innovations.</li>
+        <li id="formIntroParts">Work through the sections together as a team.</li>
         <li>Hit Submit — your manager reviews everything in the backend and decides what to take on this quarter.</li>
       </ol>
     </div>
@@ -2357,6 +2369,16 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
         <div class="add-row"><input id="in-keep" placeholder="Keep doing…" /><button class="btn sm" onclick="addFormItem('keep','in-keep')">Add</button></div>
         <ul class="items" id="list-keep"></ul>
       </div>
+    </div>
+  </section>
+
+  <!-- Disney / Customer Moments -->
+  <section class="block" id="disney" style="display:none;">
+    <div class="block-head"><span class="step">Part</span><h2>💛 Customer Moments</h2></div>
+    <p class="block-desc" id="disneyPromptText"></p>
+    <div class="card">
+      <div class="add-row"><input id="in-moment" placeholder="Your example — a few sentences…" onkeydown="if(event.key==='Enter')addFormItem('moment','in-moment')" /><button class="btn sm" onclick="addFormItem('moment','in-moment')">Add</button></div>
+      <ul class="items" id="list-moment"></ul>
     </div>
   </section>
 
@@ -2470,6 +2492,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       <span class="tab-inputs admin-only"><span class="fl">Team inputs</span>
         <button id="tab-swot" class="tab-mini" onclick="setTab('swot')">SWOT</button>
         <button id="tab-ssk" class="tab-mini" onclick="setTab('ssk')">Start / Stop / Keep</button>
+        <button id="tab-moments" class="tab-mini" onclick="setTab('moments')">Customer Moments</button>
       </span>
     </div>
 
@@ -2778,7 +2801,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
   }
   try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', ()=>{ if(getColorThemePref()==='auto') applyColorTheme(); }); }catch(e){}
   applyColorTheme();
-  const SIMPLE_TYPES = ['strength','weakness','opportunity','threat','start','stop','keep'];
+  const SIMPLE_TYPES = ['strength','weakness','opportunity','threat','start','stop','keep','moment'];
   const SWOT_TYPES = [['strength','Strengths','t-s'],['weakness','Weaknesses','t-w'],['opportunity','Opportunities','t-o'],['threat','Threats','t-t']];
   const SSK_TYPES = [['start','Start','t-start'],['stop','Stop','t-stop'],['keep','Keep','t-keep']];
   const DEFAULT_THEME = 'The March to 100,000 Herd Members';
@@ -2949,7 +2972,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     if(screen!=='dash' && screen!=='prio' && screen!=='special') return;
     refreshData(); if(spLoaded && screen==='special') refreshSp();
   });
-  function dbUpsertMeeting(m){ if(!USE_DB) return; sb.from('meetings').upsert({id:m.id,data:{name:m.name,theme:m.theme,goal:m.goal}}).then(r=>{ if(r.error) console.warn('meeting upsert',r.error); }); }
+  function dbUpsertMeeting(m){ if(!USE_DB) return; sb.from('meetings').upsert({id:m.id,data:{name:m.name,theme:m.theme,goal:m.goal,formConfig:m.formConfig}}).then(r=>{ if(r.error) console.warn('meeting upsert',r.error); }); }
   function persist(e){ if(e&&e.special){ saveSpLocal(); dbUpsertSp(e); return; } save(); dbUpsertEntry(cur().id, e); }
   let _noteT={};
   function persistNote(e){ if(e&&e.special){ saveSpLocal(); clearTimeout(_noteT[e.id]); _noteT[e.id]=setTimeout(()=>dbUpsertSp(e), 600); return; } save(); clearTimeout(_noteT[e.id]); _noteT[e.id]=setTimeout(()=>dbUpsertEntry(cur().id, e), 600); }
@@ -2965,7 +2988,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       }
       return;
     }
-    const meetings=ms.map(r=>({id:r.id,name:r.data&&r.data.name,theme:r.data&&r.data.theme,goal:r.data&&r.data.goal,entries:[]}));
+    const meetings=ms.map(r=>({id:r.id,name:r.data&&r.data.name,theme:r.data&&r.data.theme,goal:r.data&&r.data.goal,formConfig:r.data&&r.data.formConfig,entries:[]}));
     const byId={}; meetings.forEach(m=>byId[m.id]=m);
     (er.data||[]).forEach(r=>{ const m=byId[r.meeting_id]; if(m&&r.data){ markBase(r.data); m.entries.push(r.data); } });
     store={ activeId: byId[store.activeId]?store.activeId:meetings[0].id, meetings };
@@ -3026,10 +3049,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     const p=[];
     if(!deptEl.value.trim()) p.push('Select your Team / Department');
     if(!memEl.value.trim()) p.push('Enter your name');
-    if(countTypes(['strength','weakness','opportunity','threat'])<2) p.push('Add at least 2 SWOT items');
-    if(countTypes(['start','stop','keep'])<2) p.push('Add at least 2 Start / Stop / Keep items');
-    if(formDraft.filter(e=>e.type==='priority'&&e.kind==='bottleneck').length<1) p.push('Add at least 1 bottleneck');
-    if(formDraft.filter(e=>e.type==='priority'&&e.kind==='innovation').length<1) p.push('Add at least 1 innovation');
+    // no per-section minimums — teams add what's real
     return p;
   }
   const SUBMIT_TIMEOUT_MS=20000;
@@ -6707,8 +6727,6 @@ Herd Life`;
       body = renderQuarterOwnerItems(m,sec);
     } else if(sec.type==='vision'){
       body = visionDisplayHtml();
-    } else if(sec.type==='disney'){
-      body = renderDisney(m,sec,canEdit);
     }
     const tools = '<button class="btn ghost sm" title="Refresh this section" onclick="event.stopPropagation();refreshSection(\''+sec.id+'\')">↻</button>'
       + (canEdit
@@ -9261,8 +9279,25 @@ Herd Life`;
   function render(){ applyTheme(); renderForm(); if(screen==='dash' && reviewUnlocked) renderDash(); }
 
   /* ---------- render: intake form lists ---------- */
+  /* which parts a quarter's intake form shows. Absent config = the original four parts,
+     no Disney — so existing quarters are unchanged. */
+  function formPartsOf(m){ const c=(m&&m.formConfig)||{};
+    return { swot:c.swot!==false, ssk:c.ssk!==false, bottlenecks:c.bottlenecks!==false, innovations:c.innovations!==false,
+      disney:!!c.disney, disneyPrompt:(c.disneyPrompt&&String(c.disneyPrompt))||DISNEY_PRESETS[0].q }; }
+  function applyFormConfig(){
+    const m=(typeof cur==='function')?cur():null; const c=formPartsOf(m);
+    const order=[['swot',c.swot,'SWOT'],['ssk',c.ssk,'Start / Stop / Keep'],['disney',c.disney,'Customer Moments'],['bottlenecks',c.bottlenecks,'Bottlenecks'],['innovations',c.innovations,'Innovations']];
+    let n=0; const toc=[];
+    order.forEach(([id,on,label])=>{ const el=document.getElementById(id); if(!el) return;
+      el.style.display=on?'':'none';
+      if(on){ n++; const st=el.querySelector('.step'); if(st) st.textContent='Part '+n; toc.push('<a href="#'+id+'">'+esc(label)+'</a>'); } });
+    const pt=document.getElementById('disneyPromptText'); if(pt) pt.textContent=c.disneyPrompt;
+    const tocEl=document.getElementById('formToc'); if(tocEl) tocEl.innerHTML=toc.join('');
+    const intro=document.getElementById('formIntroParts'); if(intro){ const names=order.filter(o=>o[1]).map(o=>o[2]); intro.textContent='Work through these sections together as a team: '+names.join(', ')+'.'; }
+  }
   function renderForm(){
     saveDraft();
+    try{ applyFormConfig(); }catch(e){ console.warn('form config',e); }
     SIMPLE_TYPES.forEach(t=>{
       const ul=document.getElementById('list-'+t); if(!ul) return;
       const rows=formDraft.filter(e=>e.type===t);
@@ -9303,7 +9338,7 @@ Herd Life`;
     const browsing = dashTab==='priority' && dashView!=='plan';   // dept / owner views replace the filter bar with their own chips
     const showSort=(dashTab==='priority'||dashTab==='committed') && !browsing;
     const showReviewed=(dashTab==='priority'||dashTab==='committed'||dashTab==='roadmap') && !browsing;
-    ['roadmap','load','swot','ssk'].forEach(t=>{const b=document.getElementById('tab-'+t); if(b) b.classList.toggle('active',dashTab===t);});
+    ['roadmap','load','swot','ssk','moments'].forEach(t=>{const b=document.getElementById('tab-'+t); if(b) b.classList.toggle('active',dashTab===t);});
     ['plan','dept','owner'].forEach(v=>{const b=document.getElementById('pv-'+v); if(b) b.classList.toggle('on',dashTab==='priority'&&dashView===v);});
     const filtersEl=document.querySelector('#screen-dash .filters');
     if(filtersEl) filtersEl.style.display = browsing?'none':'flex';
@@ -9362,6 +9397,8 @@ Herd Life`;
       } else { body.innerHTML=intro+pr.map(dashPrioCard).join(''); }
     } else if(dashTab==='swot'){
       renderSimpleTab(body, items, SWOT_TYPES);
+    } else if(dashTab==='moments'){
+      renderSimpleTab(body, items, [['moment','Customer Moments','t-keep']]);
     } else {
       renderSimpleTab(body, items, SSK_TYPES);
     }
@@ -10325,12 +10362,29 @@ Herd Life`;
 
   /* ---------- new / edit quarter modal ---------- */
   let meetingMode='new';
+  function mmDisneyPopulate(){ const sel=document.getElementById('mm-disney-preset'); if(!sel||sel.options.length) return;
+    sel.innerHTML=DISNEY_PRESETS.map(p=>'<option value="'+p.key+'">'+esc(p.title)+'</option>').join('')+'<option value="custom">Custom…</option>'; }
+  function mmDisneyPresetChanged(){ const sel=document.getElementById('mm-disney-preset'); const ta=document.getElementById('mm-disney-custom'); if(sel&&ta) ta.style.display=(sel.value==='custom')?'block':'none'; }
+  function mmDisneyToggle(){ const on=(document.getElementById('mm-disney')||{}).checked; const w=document.getElementById('mm-disney-wrap'); if(w) w.style.display=on?'block':'none'; if(on){ mmDisneyPopulate(); mmDisneyPresetChanged(); } }
+  function mmDisneySet(prompt){ mmDisneyPopulate(); const sel=document.getElementById('mm-disney-preset'); const ta=document.getElementById('mm-disney-custom'); if(!sel||!ta) return;
+    const match=DISNEY_PRESETS.find(p=>p.q===prompt);
+    if(prompt && !match){ sel.value='custom'; ta.value=prompt; ta.style.display='block'; }
+    else { sel.value=match?match.key:DISNEY_PRESETS[0].key; ta.value=''; ta.style.display='none'; } }
+  function mmDisneyPrompt(){ const sel=document.getElementById('mm-disney-preset'); const ta=document.getElementById('mm-disney-custom');
+    if(!sel) return DISNEY_PRESETS[0].q;
+    if(sel.value==='custom'){ const v=((ta&&ta.value)||'').trim(); return v||DISNEY_PRESETS[0].q; }
+    const p=DISNEY_PRESETS.find(x=>x.key===sel.value); return p?p.q:DISNEY_PRESETS[0].q; }
   function openMeetingModal(mode){
     if(!isManager()) return;
     meetingMode=mode;
     const y=new Date().getFullYear();
     document.getElementById('mm-year').innerHTML=[y-1,y,y+1,y+2,y+3].map(yr=>`<option>${yr}</option>`).join('');
     document.getElementById('mmTitle').textContent= mode==='new'?'New quarter':'Edit quarter';
+    const cfg = (mode==='edit') ? formPartsOf(cur()) : formPartsOf(null);
+    document.getElementById('mm-swot').checked=cfg.swot; document.getElementById('mm-ssk').checked=cfg.ssk;
+    document.getElementById('mm-bott').checked=cfg.bottlenecks; document.getElementById('mm-innov').checked=cfg.innovations;
+    document.getElementById('mm-disney').checked=cfg.disney;
+    mmDisneySet(cfg.disneyPrompt); mmDisneyToggle();
     if(mode==='edit'){
       const m=cur(); const mm=(m.name||'').match(/Q([1-4])\s*(\d{4})/i);
       document.getElementById('mm-q').value= mm?('Q'+mm[1]):'Q1';
@@ -10350,9 +10404,12 @@ Herd Life`;
     const name=document.getElementById('mm-q').value+' '+document.getElementById('mm-year').value;
     const theme=document.getElementById('mm-theme').value.trim()||DEFAULT_THEME;
     const goal=document.getElementById('mm-goal').value.trim();
+    const formConfig={ swot:document.getElementById('mm-swot').checked, ssk:document.getElementById('mm-ssk').checked,
+      bottlenecks:document.getElementById('mm-bott').checked, innovations:document.getElementById('mm-innov').checked,
+      disney:document.getElementById('mm-disney').checked, disneyPrompt:mmDisneyPrompt() };
     let m;
-    if(meetingMode==='new'){ m={id:uid(),name,theme,goal,entries:[]}; store.meetings.push(m); store.activeId=m.id; }
-    else { m=cur(); m.name=name; m.theme=theme; m.goal=goal; }
+    if(meetingMode==='new'){ m={id:uid(),name,theme,goal,entries:[],formConfig}; store.meetings.push(m); store.activeId=m.id; }
+    else { m=cur(); m.name=name; m.theme=theme; m.goal=goal; m.formConfig=formConfig; }
     save(); dbUpsertMeeting(m); applyTheme(); renderMeetingSel(); render(); closeMeetingModal();
   }
 
@@ -10433,7 +10490,7 @@ Herd Life`;
   async function dbLoadMeetingsOnly(){
     const mr=await sbSelectAll('meetings','id,data','id'); if(mr.error) throw mr.error;
     const ms=mr.data||[]; if(!ms.length) return;
-    const meetings=ms.map(r=>({id:r.id,name:r.data&&r.data.name,theme:r.data&&r.data.theme,goal:r.data&&r.data.goal,entries:[]}));
+    const meetings=ms.map(r=>({id:r.id,name:r.data&&r.data.name,theme:r.data&&r.data.theme,goal:r.data&&r.data.goal,formConfig:r.data&&r.data.formConfig,entries:[]}));
     const byId={}; meetings.forEach(m=>byId[m.id]=m);
     store={ activeId: byId[store.activeId]?store.activeId:meetings[0].id, meetings };
   }
