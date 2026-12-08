@@ -869,6 +869,10 @@
   .rt-bden{font-size:.75rem;color:var(--muted);margin-top:2px;}
   input.rt-in{width:56px;border:none;border-bottom:2px dashed var(--line);background:transparent;font-family:var(--font-body);font-size:1em;font-weight:800;color:var(--ink);padding:0;text-align:left;}
   input.rt-in:focus{outline:none;border-bottom-color:var(--purple-light);}
+  /* a rate card (churn, breakage) inside a meeting scorecard row when it's opened up */
+  .mx-rate{margin:2px 0 12px;padding:12px 14px 10px;border:1px solid var(--line);border-radius:12px;background:var(--card);}
+  .mx-rate-hd{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 10px;font-size:.8rem;color:var(--muted);}
+  .mx-rate-hd b{color:var(--heading);font-size:.9rem;}
   /* cow track split by line of business */
   .cg-fill.cg-seg{opacity:.85;border-radius:0;}
   .cg-fill.cg-seg.first{border-radius:0 0 0 11px;}
@@ -4301,7 +4305,10 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     const N=metricsStore.find(x=>x.id===R.calc.a); if(!N) return out; out.push(N.id);
     if(isRollup(N)) rollupKids(N).forEach(K=>{ out.push(K.id); const RK=rateFor(K,R); if(RK) out.push(RK.id); });
     return out.filter(id=>id!==R.id); }
-  function rateCardHtml(R,lastW,thisW){
+  /* opts.meeting: the same card inside a meeting scorecard row when it's opened up. The row
+     already names the metric, so no title bar, and the numbers are read-only there. */
+  function rateCardHtml(R,lastW,thisW,opts){
+    const inMtg=!!(opts && opts.meeting);
     const cT=colFor(thisW), cL=colFor(lastW);
     const N=metricsStore.find(x=>x.id===R.calc.a)||null;
     const rv=effNum(R,cT), rl=effNum(R,cL), rg=effectiveGoal(R,thisW);
@@ -4312,7 +4319,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     const gc=rateGoalOn(R) ? rateGoalCounts(R,thisW) : null;   /* goal counts worked out from the % goals */
     let cnt='';
     if(N){ const nv=effNum(N,cT), ng=gc ? gc.reduce((s,x)=>s+x.c,0) : effectiveGoal(N,thisW);
-      const nIn = canTypeMetric(N) ? numInput(N,thisW,'rt-in') : '<b>'+(nv===null?'—':esc(fmtVal(N,nv)))+'</b>';
+      const nIn = (!inMtg && canTypeMetric(N)) ? numInput(N,thisW,'rt-in') : '<b>'+(nv===null?'—':esc(fmtVal(N,nv)))+'</b>';
       cnt='<div class="rt-cnt">'+nIn+' '+esc(N.name)+' <span class="rt-mut">/ '+(hasGoalVal(ng)?esc(fmtTgt(N,ng))+' goal':'no goal yet')
         +((goalSumOn(N)||gc)&&kids.length?' · '+esc(kids.map(k=>lobOf(k)?LOB[lobOf(k)].label.toLowerCase():k.name).join(' + ')):'')+'</span></div>'; }
     const main='<div class="rt-main"><div class="rt-top"><span class="rt-numwrap"><span class="rt-num">'+esc(fmtRate(R,rv))+'</span>'
@@ -4324,7 +4331,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       const kv=effNum(K,cT), kg=hasGoalVal(pg) ? pg : effectiveGoal(K,thisW);
       const rkv=RK?effNum(RK,cT):null, rkg=RK?effectiveGoal(RK,thisW):'';
       const den=RK?rateDenom(RK,thisW):null;
-      const kIn = canTypeMetric(K) ? numInput(K,thisW,'rt-in') : '<b>'+(kv===null?'—':esc(fmtVal(K,kv)))+'</b>';
+      const kIn = (!inMtg && canTypeMetric(K)) ? numInput(K,thisW,'rt-in') : '<b>'+(kv===null?'—':esc(fmtVal(K,kv)))+'</b>';
       const openId=(RK?RK.id:K.id);
       return '<div class="rt-box'+(lb?' lob-'+lb:'')+'" role="button" tabindex="0" onclick="if(event.target.tagName!==\'INPUT\')openMetricChart(\''+openId+'\')" onkeydown="if(event.key===\'Enter\'&&event.target===this)openMetricChart(\''+openId+'\')">'
         +'<span class="eq-lbl">'+(L?lobLabelHtml(K,L.label):esc(K.name))+'</span>'
@@ -4334,13 +4341,21 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
               : '<div class="rt-bden">No % set up for '+esc(K.name)+' yet</div>')
         +'</div>'; });
     const share=shareBarHtml(kids.map((k,i)=>({name:(lobOf(k)?LOB[lobOf(k)].label:k.name), v:effNum(k,cT), c:lobColor(k,i), lob:lobOf(k)})), 'Share of '+title.toLowerCase());
+    const grid='<div class="rt-grid">'+main+(boxes.length?'<div class="rt-side"><div class="rt-boxes">'+boxes.join('')+'</div>'+share+'</div>':'')+'</div>';
+    const foot='<div class="sc-foot">'+mxTrend(R,rv,rl,fmtRate)+'<span>'
+      +(N?'<a class="sc-open" href="#" onclick="event.preventDefault();openMetricChart(\''+N.id+'\')">'+esc(N.name)+' history</a> &middot; ':'')
+      +'<a class="sc-open" href="#" onclick="event.preventDefault();openMetricChart(\''+R.id+'\')">History &amp; graph →</a></span></div>';
+    if(inMtg){
+      const parts=kids.map(k=>lobOf(k)?LOB[lobOf(k)].label:String(k.name||''));
+      const hd=parts.length ? parts.map((p,i)=>i?p.toLowerCase():p).join(parts.length>2?', ':' and ') : title;
+      return '<div class="mx-rate" onclick="event.stopPropagation()">'
+        +'<div class="mx-rate-hd"><b>'+esc(hd)+'</b><span>Week of '+esc(wkLabel(thisW))+'</span></div>'
+        +grid+foot+'</div>';
+    }
     return '<div class="sc-card sc-rate" style="border-left-color:'+color+'">'
       +'<div class="eq-top"><h3 class="eq-title">'+esc(title)+'</h3>'+metricSrcBadge(R)+coBadge+noteBadge(R,[wkKey(thisW),wkKey(lastW)])
       +'<span class="eq-sp"></span><span title="'+esc(pmName(R.owner))+'">'+avatarHtml(resolvePerson(R.owner))+'</span></div>'
-      +'<div class="rt-grid">'+main+(boxes.length?'<div class="rt-side"><div class="rt-boxes">'+boxes.join('')+'</div>'+share+'</div>':'')+'</div>'
-      +'<div class="sc-foot">'+mxTrend(R,rv,rl,fmtRate)+'<span>'
-      +(N?'<a class="sc-open" href="#" onclick="event.preventDefault();openMetricChart(\''+N.id+'\')">'+esc(N.name)+' history</a> &middot; ':'')
-      +'<a class="sc-open" href="#" onclick="event.preventDefault();openMetricChart(\''+R.id+'\')">History &amp; graph →</a></span></div>'
+      +grid+foot
       +'</div>';
   }
   /* what the scorecard shows inside something else instead of as its own card */
@@ -7065,6 +7080,13 @@ Herd Life`;
     let ti=ids.indexOf(toId); if(ti<0) ids.push(fromId); else ids.splice(below?ti+1:ti,0,fromId);
     sec.metricOrder=ids; saveMtgLocal(); dbUpsertMtg(m); renderMeetingView();
   }
+  /* opening up a churn or breakage row shows the wireline / wireless split from its card on
+     the Metrics page (any metric set up as a rate card), above the comment and the graph */
+  function mtgRateHtml(m,lastW,thisW){
+    if(mxClassic || !m || !m.rateCard || !isCalc(m)) return '';
+    try{ return rateCardHtml(m,lastW,thisW,{meeting:true}); }
+    catch(e){ console.warn('rate split failed', m.id, e); return ''; }
+  }
   function renderMetricSnapshot(sec){
     const custom = !!(sec && Array.isArray(sec.metricIds) && sec.metricIds.length);
     const mtg = mtgsStore.find(x=>x.id===curMtgId);
@@ -7079,6 +7101,7 @@ Herd Life`;
       return topBar+'<div class="mtg-empty">'+msg+'</div>';
     }
     const weeks=weekStarts(1,weekStartDay); const wk=weeks[0];
+    const prevWk=weekStarts(2,weekStartDay)[0];
     return topBar
       + list.map(m=>{ try{ normalizeMetric(m);
       const cid='mxsnap-'+m.id;
@@ -7104,7 +7127,7 @@ Herd Life`;
         +'<span class="rk-title">'+dot+esc(m.name)+noteBadge(m,noteKeysNow())+'</span>'
         +av
         +'<span class="v" style="font-weight:700;">'+valHtml+'</span>'
-        +'</div><div class="rock-gantt">'+mtgNoteHtml(m,wk)+chart+'</div></div>';
+        +'</div><div class="rock-gantt">'+mtgRateHtml(m,prevWk,wk)+mtgNoteHtml(m,wk)+chart+'</div></div>';
       }catch(err){ console.warn('metric row failed', m&&m.id, err); return '<div class="rock-row"><div class="rock-hd"><span class="rk-title">'+esc((m&&m.name)||'Metric')+'</span><span class="v" style="color:var(--muted);font-weight:400;">couldn’t load</span></div></div>'; }
     }).join(''); }
   /* pick which metrics appear in a meeting's scorecard section (e.g. one person's metrics for a 1-1) */
@@ -9770,7 +9793,9 @@ Herd Life`;
   function isAtRisk(e){ if(isComplete(e)) return false; return (e.plan||[]).some(isOverduePlan); }
   function planExpectedPct(p){ if(!p||!p.start||!p.end) return 0; const s=parseD(p.start),en=parseD(p.end); if(!s||!en||en<s) return 0; const now=todayStart(); if(now<=s) return 0; if(now>=en) return 100; return daysBetween(s,now)/(daysBetween(s,en)+1)*100; }
   function isPlanBehind(p){ if(!p||!p.start||!p.end) return false; const s=parseD(p.start),en=parseD(p.end),now=todayStart(); if(!s||!en) return false; if(now<s||now>en) return false; return (Number(p.pct)||0) < planExpectedPct(p)-10; }
-  function isPrioBehind(e){ if(isComplete(e)) return false; const r=prioRange(e); if(!r) return false; const now=todayStart(); if(now<r.min||now>r.max) return false; const total=daysBetween(r.min,r.max)+1; const expected=daysBetween(r.min,now)/total*100; return prioPct(e) < expected-10; }
+  /* the quarter a priority sits in, so one carried over from last quarter is paced from this quarter's start, not its first task */
+  function prioQuarterStart(e){ const q=(store.meetings||[]).find(m=>(m.entries||[]).some(x=>x===e||(x&&e&&x.id===e.id))); const qr=q&&quarterRange(q.name); return qr?qr.start:null; }
+  function isPrioBehind(e){ if(isComplete(e)) return false; const r=prioRange(e); if(!r) return false; const qs=prioQuarterStart(e); const min=(qs&&qs>r.min&&qs<=r.max)?qs:r.min; const now=todayStart(); if(now<min||now>r.max) return false; const total=daysBetween(min,r.max)+1; const expected=daysBetween(min,now)/total*100; return prioPct(e) < expected-10; }
   function impactColor(imp){ return imp==='High' ? '#6a2c8f' : imp==='Low' ? '#9aa0a6' : '#2f8f8f'; }
   function kindBadge(e){ if(e.kind==='bottleneck') return '<span class="badge b-bottleneck">🔧 Bottleneck</span> '; if(e.kind==='innovation') return '<span class="badge b-innovation">💡 Innovation</span> '; return ''; }
   function passKind(e){ const s=document.getElementById('f-kind'); const k=s&&s.value; return !k || (e.kind||'')===k; }
