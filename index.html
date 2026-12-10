@@ -1256,6 +1256,7 @@
   .block-head h2{font-size:22px;margin:0;color:var(--heading);}
   .block-head .step{background:var(--purple);color:#fff;font-size:12px;font-weight:700;border-radius:6px;padding:3px 9px;}
   .block-desc{color:var(--muted);font-size:14px;margin:4px 0 16px;max-width:820px;}
+  .req{display:none;}  /* intake-form minimums were dropped */
 
   .card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:18px;}
   .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
@@ -9308,7 +9309,8 @@ Herd Life`;
     return { swot:c.swot!==false, ssk:c.ssk!==false, bottlenecks:c.bottlenecks!==false, innovations:c.innovations!==false,
       disney:!!c.disney, disneyPrompt:(c.disneyPrompt&&String(c.disneyPrompt))||DISNEY_PRESETS[0].q }; }
   function applyFormConfig(){
-    const m=(typeof cur==='function')?cur():null; const c=formPartsOf(m);
+    // read the config from the quarter the form actually submits to (not the active one)
+    const m=(typeof formMeeting==='function')?formMeeting():((typeof cur==='function')?cur():null); const c=formPartsOf(m);
     const order=[['swot',c.swot,'SWOT'],['ssk',c.ssk,'Start / Stop / Keep'],['disney',c.disney,'Customer Moments'],['bottlenecks',c.bottlenecks,'Bottlenecks'],['innovations',c.innovations,'Innovations']];
     let n=0; const toc=[];
     order.forEach(([id,on,label])=>{ const el=document.getElementById(id); if(!el) return;
