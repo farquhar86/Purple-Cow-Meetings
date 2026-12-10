@@ -41,7 +41,7 @@ const AUTH_SERVER = `${SUPABASE_URL}/auth/v1`;
 const APP_URL = "https://farquhar86.github.io/Purple-Cow-Meetings/";
 const TZ = "America/Halifax";
 
-const SERVER_INFO = { name: "round-up", title: "Round Up", version: "0.4.0" };
+const SERVER_INFO = { name: "round-up", title: "Round Up", version: "0.5.0" };
 const PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
 const INSTRUCTIONS = [
@@ -50,7 +50,7 @@ const INSTRUCTIONS = [
   "meetings and their agendas, to-dos from meetings, the issues board, special projects and the core values page.",
   "'me' means the person who connected it.",
   "It can also make a few updates (update_task, set_dod_line, add_todo, complete_todo, move_issue,",
-  "set_metric_value, set_metric_comment, add_to_meeting). Before calling any of them, tell the person exactly what will change and wait",
+  "set_metric_value, set_metric_comment, set_metric_reasons, add_to_meeting). Before calling any of them, tell the person exactly what will change and wait",
   "for them to say yes; make one change per call. Each update follows the app's own rules about who",
   "can change what, and reports what it changed. list_recent_changes shows changes made through Claude.",
   "Dates are Atlantic time; metric weeks start on Sunday and are keyed by that Sunday's date.",
@@ -593,6 +593,14 @@ function noteOut(n: Json | null): string {
   return `${str(n.text).trim()} (${str(n.by) || "unknown"}${when ? ", " + when : ""})`;
 }
 
+// A week's reasons on a count metric (breakage or churn), as { code: count }, or "" when none.
+const NO_REASON = "No reason entered";
+function reasonsOut(m: Json, wk: string): Json | string {
+  const r = m && m.reasons && typeof m.reasons === "object" ? m.reasons[wk] : null;
+  const c = r && r.codes && typeof r.codes === "object" && !Array.isArray(r.codes) ? r.codes : null;
+  return c && Object.keys(c).length ? c : "";
+}
+
 function effValue(m: Json, wk: string, all: Json[], depth = 0): number | string | null {
   const typed = typedValue(m, wk);
   if (typed !== null) return typeof typed === "number" ? typed : (isNaN(Number(typed)) ? String(typed) : Number(typed));
@@ -1002,7 +1010,7 @@ const TOOLS: Tool[] = [
   {
     name: "get_metric",
     title: "Get a metric's weekly history",
-    description: "One metric's weekly numbers (newest first) with any weekly comments, quarter targets and settings. Pass the id or the name (or part of it).",
+    description: "One metric's weekly numbers (newest first) with any weekly comments, reasons (the reason codes and counts behind a breakage or churn count), quarter targets and settings. Pass the id or the name (or part of it).",
     inputSchema: {
       type: "object",
       properties: {
@@ -1024,7 +1032,7 @@ const TOOLS: Tool[] = [
         const wk = addDays(thisWk, -7 * i);
         const typed = typedValue(m, wk);
         const v = effValue(m, wk, all);
-        history.push(compact({ week_of: wk, value: v, worked_out: v !== null && typed === null ? "yes" : "", comment: noteOut(metricNote(m, wk)) }));
+        history.push(compact({ week_of: wk, value: v, worked_out: v !== null && typed === null ? "yes" : "", comment: noteOut(metricNote(m, wk)), reasons: reasonsOut(m, wk) }));
       }
       return compact({
         ...metricSummary(m, all, ctx.today),
@@ -1821,6 +1829,95 @@ TOOLS.push(
       const summary = `Comment ${what} on "${m.name}", week of ${wk}` + (clear ? "." : `: "${clip(text, 160)}"`);
       const logged = await logChange(me, "set_metric_comment", `metrics:${m.id}`, summary, { week: wk, comment: prev || null }, { week: wk, comment: want || null });
       return saved(summary, logged);
+    },
+  },
+  {
+    name: "set_metric_reasons",
+    title: "Set the reasons behind a week of a metric",
+    write: true,
+    repeatable: true,
+    description:
+      "Save why a week's count happened, as reason codes with counts: why orders broke (Wireline Breakage, Mobile Breakage) or why " +
+      "customers churned (Wireline Churn, Mobile Churn). They show as the reasons donut and week-over-week mix on the Breakage and Churn " +
+      "cards. Pass every reason exactly as Salesforce names it with its count; records with no reason go under \"No reason entered\" " +
+      "(an empty name is saved as that). Take them from the same report or filters as the metric's own number, so they add up to it; " +
+      "the card flags a week where they don't. A new set replaces that week's reasons. Weeks run Sunday to Saturday and are keyed by the " +
+      "Sunday; the scorecard's current week shows last week's results, so the latest reasons go on this_week (the default). " +
+      "Team-role users can only set reasons on metrics they own. Confirm the metric, week and counts with the person first.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        metric: { type: "string", description: "Metric id or name, e.g. Wireline Breakage." },
+        reasons: {
+          type: "object",
+          description: "Reason code → count, e.g. {\"Unserviceable Address\": 24, \"Site Survey Required\": 10, \"No reason entered\": 8}.",
+          additionalProperties: { type: "number" },
+        },
+        clear: { type: "boolean", description: "true = remove that week's reasons instead of writing them." },
+        week: { type: "string", description: "this_week (default, the scorecard's current week), last_week, or any date in the week (YYYY-MM-DD)." },
+      },
+      required: ["metric"],
+    },
+    run: async (a, ctx) => {
+      const me = ctx.me;
+      const all = await ctx.metricsAll();
+      const hits = findMetric(all.filter((m) => metricVisible(m, me)), str(a.metric));
+      if (!hits.length) throw new ToolError(`No metric matching "${a.metric}" (or you don't have access to it).`);
+      if (hits.length > 1) throw new ToolError("More than one metric matches: " + hits.map((m) => `"${m.name}" (id ${m.id})`).join("; ") + ". Use the id or exact name.");
+      const m = hits[0];
+      if (me.role === "team" && lc(m.owner) !== me.email) throw new ToolError("Your account can only set reasons on metrics you own.");
+      const wq = lc(a.week || "this_week").replace(/\s+/g, "_");
+      const thisWk = weekStartOf(ctx.today);
+      let wk: string;
+      if (wq === "this_week") wk = thisWk;
+      else if (wq === "last_week") wk = addDays(thisWk, -7);
+      else {
+        const d = dateArg(a.week, "week");
+        if (!d) throw new ToolError("week must be this_week, last_week or a date.");
+        wk = weekStartOf(d);
+      }
+      const clear = a.clear === true;
+      const codes: Record<string, number> = {};
+      if (!clear) {
+        const src = a.reasons;
+        if (!src || typeof src !== "object" || Array.isArray(src)) throw new ToolError("Pass reasons as {\"reason\": count, ...}, or clear: true to remove that week's reasons.");
+        const keys = Object.keys(src);
+        if (!keys.length) throw new ToolError("No reasons were passed.");
+        if (keys.length > 80) throw new ToolError("That's more than 80 reasons. Check the codes.");
+        for (const k of keys) {
+          const name = str(k).trim() || NO_REASON;
+          if (name.length > 120) throw new ToolError(`That reason name is too long: "${clip(name, 60)}".`);
+          const n = Number(src[k]);
+          if (!Number.isFinite(n) || n < 0 || Math.round(n) !== n) throw new ToolError(`The count for "${clip(name, 60)}" must be a whole number of 0 or more.`);
+          if (n > 0) codes[name] = (codes[name] || 0) + n;
+        }
+        if (!Object.keys(codes).length) throw new ToolError("Every count was 0. Pass clear: true to remove that week's reasons instead.");
+      }
+      const total = Object.values(codes).reduce((s, n) => s + n, 0);
+      let prev: Json = null;
+      let res: { before: Json; after: Json; changed: boolean };
+      try {
+        res = await changeRecord(me, "metrics", m.id, (d) => {
+          const cur = d.reasons && typeof d.reasons === "object" && !Array.isArray(d.reasons) ? d.reasons[wk] : null;
+          prev = cur && cur.codes && Object.keys(cur.codes).length ? cur.codes : null;
+          if (clear ? !prev : same(prev, codes)) return;
+          if (!d.reasons || typeof d.reasons !== "object" || Array.isArray(d.reasons)) d.reasons = {};
+          d.reasons[wk] = { codes: clear ? {} : codes, by: me.email, at: new Date().toISOString() };
+        });
+      } catch (e) {
+        if (e instanceof ToolError && /metrics is not allowed/i.test(e.message)) throw new ToolError(NEEDS_COMMENT_SETUP);
+        throw e;
+      }
+      if (!res.changed) {
+        return { saved: "no", summary: `Nothing to change: "${m.name}" for the week of ${wk} ${clear ? "has no reasons" : "already has those reasons"}.` };
+      }
+      const v = effValue(m, wk, all);
+      const summary = clear
+        ? `Reasons removed from "${m.name}", week of ${wk}.`
+        : `Reasons ${prev ? "replaced" : "added"} on "${m.name}", week of ${wk}: ${Object.keys(codes).length} reasons adding to ${total}.`;
+      const check = !clear && v !== null && Number(v) !== total ? { check: `These add to ${total}, but "${m.name}" is ${v} for that week. The card will flag the difference.` } : {};
+      const logged = await logChange(me, "set_metric_reasons", `metrics:${m.id}`, summary, { week: wk, reasons: prev }, { week: wk, reasons: clear ? null : codes });
+      return saved(summary, logged, check);
     },
   },
   {
