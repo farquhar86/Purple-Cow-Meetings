@@ -935,6 +935,7 @@
   .rsn-split .rsn-tbl{flex:none;width:100%;max-width:none;}
   .rsn-split .rsn-mix{gap:6px;}
   .rsn-split .rsn-stk{height:72px;}
+  .rsn .rsn-note{margin:12px 0 0;}
   .rsn-src{margin:10px 0 0;font-size:.72rem;color:var(--muted);}
   /* cow track split by line of business */
   .cg-fill.cg-seg{opacity:.85;border-radius:0;}
@@ -4453,6 +4454,17 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
   /* a line's own rate for the week (Wireline Breakage % for Wireline Breakage), when there is one */
   function rsnRateOf(m,wk){ try{ const pm=metricsStore.find(x=>isCalc(x) && x.calc.a===m.id); if(!pm) return '';
       const v=effNum(pm,colFor(new Date(wk+'T00:00:00'))); return v===null ? '' : fmtRate(pm,v); }catch(e){ return ''; } }
+  /* the week's comment on a line's count (Wireline Breakage, Mobile Breakage), right under its reasons.
+     It's the same weekly comment as everywhere else (m.notes), so one typed here shows in the
+     metric's history and on the meeting scorecard too. Read-only for anyone who can't edit the metric. */
+  function rsnNoteHtml(m,wk,label){ if(!m || !wk) return '';
+    const nn=metricNote(m,wk), byTxt = nn ? esc(pmName(nn.by))+(noteWhen(nn)?' · '+esc(noteWhen(nn)):'') : '';
+    const lbl='🗣️ '+(label ? esc(label)+' comment' : 'Comment')+' for the week of '+esc(noteWkLabel(wk));
+    if(!canEditMetric(m)) return nn ? '<div class="mx-note-sum rsn-note"><span class="wk">'+lbl+'</span> '+esc(nn.text)+'<span class="by">'+byTxt+'</span></div>' : '';
+    const fid='rsnnote-'+m.id;
+    return '<div class="mx-note-edit rsn-note" onclick="event.stopPropagation()"><label for="'+esc(fid)+'">'+lbl+'</label>'
+      +'<textarea id="'+esc(fid)+'" class="mx-note-in" rows="2" placeholder="What happened? Add context on this week&rsquo;s reasons…" oninput="noteGrow(this)" onchange="saveMetricNote(\''+m.id+'\',\''+wk+'\',this)">'+esc(nn?nn.text:'')+'</textarea>'
+      +'<span class="mx-note-by">'+byTxt+'</span></div>'; }
   /* the mover line, donut, table and mix for one set of counts. okey keeps each side's open slice apart. */
   function rsnBodyHtml(kind,use,wk,has,id,okey,pid,unit){
     const W = wk ? rsnWeek(kind,use,wk) : null;
@@ -4532,16 +4544,19 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
           const n=rsnSum(rsnCodes(m,wk)), rate=rsnRateOf(m,wk);
           return '<div class="rsn-side"><div class="rsn-side-hd">'+(l?LOB[l].icon:'')+'<b>'+esc(lbl)+'</b>'
             +'<span>'+n+' '+esc(n===1?u[0]:u[1])+(rate && rate!=='—' ? ' · '+esc(rate) : '')+'</span></div>'
-            +rsnBodyHtml(kind,[m],wk,rsnHas([m],cardWk),id,id+'~'+m.id,pid+'-'+m.id,u)+'</div>'; }).join('')+'</div>';
+            +rsnBodyHtml(kind,[m],wk,rsnHas([m],cardWk),id,id+'~'+m.id,pid+'-'+m.id,u)+rsnNoteHtml(m,wk)+'</div>'; }).join('')+'</div>';
     } else {
       h+=rsnBodyHtml(kind,use,wk,has,id,id,pid,unitOf(use));
+      const nl=use.filter(m=>m.reasons || metricNote(m,wk));
+      h+=nl.map(m=>rsnNoteHtml(m,wk, nl.length>1 ? (lobOf(m)?LOB[lobOf(m)].label:m.name) : '')).join('');
     }
     h+='</div></div>';
     return h;
   }
   function rsnRedraw(id){ const R=metricsStore.find(x=>x.id===id); if(!R) return;
     document.querySelectorAll('.rsn[data-rsn="'+id+'"]').forEach(el=>{ const t=document.createElement('div');
-      t.innerHTML=rsnPanelHtml(R,new Date(el.dataset.wk+'T00:00:00')); if(t.firstChild) el.replaceWith(t.firstChild); }); }
+      t.innerHTML=rsnPanelHtml(R,new Date(el.dataset.wk+'T00:00:00')); const nu=t.firstChild; if(!nu) return;
+      el.replaceWith(nu); nu.querySelectorAll('textarea.mx-note-in').forEach(noteGrow); }); }
   function rsnPick(id,wk){ rsnWkSel[id]=wk; rsnClearOpen(id); rsnRedraw(id); }
   function rsnOpen(id,gid,k){ const key=k||id; rsnOpenG[key] = rsnOpenG[key]===gid ? null : gid; rsnRedraw(id); }
   function rsnSetLob(id,lob){ rsnLobSel[id]=lob; rsnClearOpen(id); rsnRedraw(id); }
