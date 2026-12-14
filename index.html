@@ -922,6 +922,19 @@
   .rsn-stk i{display:block;min-height:0;}
   .rsn-col .wk{font-size:.72rem;color:var(--muted);text-align:center;white-space:nowrap;}
   .rsn-empty{margin:8px 0 0;font-size:.85rem;color:var(--muted);}
+  /* side by side: wireline, then wireless, each with its own donut, table and mix */
+  .rsn-split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:10px;}
+  @media(max-width:720px){.rsn-split{grid-template-columns:minmax(0,1fr);}}
+  .rsn-side{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px 12px;min-width:0;}
+  .rsn-side-hd{display:flex;align-items:center;gap:7px;font-size:.9rem;padding-bottom:6px;border-bottom:1px solid var(--line);}
+  .rsn-side-hd b{color:var(--heading);}
+  .rsn-side-hd span{margin-left:auto;color:var(--muted);font-size:.82rem;font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .rsn-side-hd svg{color:var(--muted);flex:none;}
+  .rsn-split .rsn-body{flex-direction:column;align-items:stretch;gap:10px;}
+  .rsn-split .rsn-donut{width:150px;height:150px;margin:0 auto;}
+  .rsn-split .rsn-tbl{flex:none;width:100%;max-width:none;}
+  .rsn-split .rsn-mix{gap:6px;}
+  .rsn-split .rsn-stk{height:72px;}
   .rsn-src{margin:10px 0 0;font-size:.72rem;color:var(--muted);}
   /* cow track split by line of business */
   .cg-fill.cg-seg{opacity:.85;border-radius:0;}
@@ -4383,7 +4396,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
      Churn) keeps its reasons on the metric itself, the same way it keeps its weekly comments:
        m.reasons = { 'YYYY-MM-DD' (week key): { codes:{ 'Unserviceable Address':24, ... }, by, at } }
      Krystina's Sunday metrics task fills them from Salesforce through the Round Up connector
-     (set_metric_reasons), from the same report as the count, so a donut adds up to its count; the
+     (set_metric_reasons), from the same records as the count, so a donut adds up to its count; the
      panel turns amber when a week doesn't, or when the newest week hasn't been filled.
      Codes fold into a few slices that keep the same order and colour every week, so a reason
      growing stands out; open a slice for the codes inside it. Anything unmapped lands in Other. */
@@ -4430,48 +4443,33 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
   function rsnFill(id){ return id==='none' ? 'repeating-linear-gradient(135deg,var(--rs-hatch) 0 2px,var(--rs-none) 2px 5px)' : 'var(--rs-'+id+')'; }
   function rsnArc(a0,a1){ const c=110,R=104,r=64,L=a1-a0>Math.PI?1:0, p=(a,d)=>(c+d*Math.sin(a)).toFixed(2)+' '+(c-d*Math.cos(a)).toFixed(2);
     return 'M'+p(a0,R)+'A'+R+' '+R+' 0 '+L+' 1 '+p(a1,R)+'L'+p(a1,r)+'A'+r+' '+r+' 0 '+L+' 0 '+p(a0,r)+'Z'; }
-  /* the full panel, in a metric's History & graph window */
-  function rsnPanelHtml(R,thisW){
-    const kind=rsnKind(R); if(!kind) return '';
-    const parts=rsnParts(R); if(!parts.length) return '';
-    const id=R.id, cardWk=wkKey(thisW), pid='rsh-'+id;
-    const withData=parts.filter(m=>m.reasons && Object.keys(m.reasons).some(k=>rsnCodes(m,k)));
-    const lob = (withData.length>1 && withData.some(m=>m.id===rsnLobSel[id])) ? rsnLobSel[id] : 'all';
-    const use = lob==='all' ? parts : parts.filter(m=>m.id===lob);
-    const has={}; use.forEach(m=>Object.keys(m.reasons||{}).forEach(k=>{ if(k<=cardWk && rsnCodes(m,k)) has[k]=1; }));
-    const ks=Object.keys(has).sort(), newest=ks[ks.length-1]||null;
-    const wk = (rsnWkSel[id] && has[rsnWkSel[id]]) ? rsnWkSel[id] : newest;
-    const [one,many]=RSN_UNIT[kind];
-    const title=kind==='breakage'?'Why orders broke':'Why customers churned';
+  /* the full panel, in a metric's History & graph window. With more than one line of business it
+     starts side by side (Wireline, then Wireless), each with its own donut, table and week-over-week
+     mix, so the two can be read next to each other. All adds them together; a line on its own shows
+     just that line. */
+  function rsnClearOpen(id){ Object.keys(rsnOpenG).forEach(k=>{ if(k===id || k.indexOf(id+'~')===0) rsnOpenG[k]=null; }); }
+  function rsnHas(parts,cardWk){ const has={}; parts.forEach(m=>Object.keys(m.reasons||{}).forEach(k=>{ if(k<=cardWk && rsnCodes(m,k)) has[k]=1; })); return has; }
+  function rsnSum(C){ return C ? Object.keys(C).reduce((s,k)=>s+(Number(C[k])>0?Number(C[k]):0),0) : 0; }
+  /* a line's own rate for the week (Wireline Breakage % for Wireline Breakage), when there is one */
+  function rsnRateOf(m,wk){ try{ const pm=metricsStore.find(x=>isCalc(x) && x.calc.a===m.id); if(!pm) return '';
+      const v=effNum(pm,colFor(new Date(wk+'T00:00:00'))); return v===null ? '' : fmtRate(pm,v); }catch(e){ return ''; } }
+  /* the mover line, donut, table and mix for one set of counts. okey keeps each side's open slice apart. */
+  function rsnBodyHtml(kind,use,wk,has,id,okey,pid,unit){
     const W = wk ? rsnWeek(kind,use,wk) : null;
-    /* checks: newest week filled, and each count's reasons add up to its number */
-    let st='Filled Sundays from Salesforce', warn=false, tip='The Sunday metrics task fills these from the same Salesforce report as each count.';
-    if(!newest){ st='No reasons yet'; warn=true; tip='Nothing has been filled yet. The Sunday metrics task fills these each Sunday morning.'; }
-    else if(newest<cardWk){ st='Not filled for the week of '+rsnShort(cardWk)+' yet'; warn=true; tip='The newest reasons are for the week of '+rsnShort(newest)+'. Check the Sunday task.'; }
-    else if(W){ const bad=use.map(m=>{ const C=rsnCodes(m,wk); if(!C) return null;
-        const sum=Object.keys(C).reduce((s,k)=>s+(Number(C[k])>0?Number(C[k]):0),0), v=effNum(m,colFor(new Date(wk+'T00:00:00')));
-        return (v!==null && v!==sum) ? m.name+': reasons add to '+sum+', the count is '+v : null; }).filter(Boolean);
-      if(bad.length){ st='Reasons don’t match the count'; warn=true; tip=bad.join('\n'); } }
-    const stop='event.stopPropagation();';
-    let h='<div class="rsn" data-rsn="'+esc(id)+'" data-wk="'+esc(cardWk)+'" onclick="event.stopPropagation()">'
-      +'<div class="rsn-hd"><h4 class="rsn-h">'+esc(title)+(wk?' · week of '+esc(rsnShort(wk)):'')+'</h4>';
-    if(withData.length>1){
-      h+='<span class="rsn-lob" role="group" aria-label="Line of business">'
-        +[{id:'all',label:'All'}].concat(withData.map(m=>({id:m.id,label:(lobOf(m)?LOB[lobOf(m)].label:m.name)}))).map(o=>
-          '<button type="button" class="'+(lob===o.id?'on':'')+'" aria-pressed="'+(lob===o.id)+'" onclick="'+stop+'rsnSetLob(\''+id+'\',\''+o.id+'\')">'+esc(o.label)+'</button>').join('')
-        +'</span>';
-    }
-    h+='<span class="rsn-st'+(warn?' warn':'')+'" title="'+esc(tip)+'">'+esc(st)+'</span></div><div class="rsn-bd">';
-    if(!W){ h+='<p class="rsn-empty">No reasons yet. They fill in from Salesforce every Sunday morning, with the counts.</p></div></div>'; return h; }
+    if(!W) return '<p class="rsn-empty">No reasons for the week of '+esc(rsnShort(wk))+' yet.</p>';
+    const [one,many]=unit, stop='event.stopPropagation();';
+    const title=kind==='breakage'?'Why orders broke':'Why customers churned';
+    const op=gid=>stop+'rsnOpen(\''+id+'\',\''+gid+'\',\''+okey+'\')';
+    let h='';
     const pwk=rsnShift(wk,-7), P=has[pwk] ? rsnWeek(kind,use,pwk) : null;
     const prevN=gid=>P ? P.groups.find(g=>g.id===gid).n : null;
     if(P){ const mv=W.groups.filter(g=>g.id!=='none').map(g=>({g,d:g.n-prevN(g.id)})).sort((a,b)=>Math.abs(b.d)-Math.abs(a.d))[0];
       if(mv && mv.d) h+='<p class="rsn-mover">Biggest change from the week before: '+esc(mv.g.name)+', '+(mv.d>0?'up ':'down ')+Math.abs(mv.d)+' ('+prevN(mv.g.id)+' to '+mv.g.n+').</p>'; }
-    const openG=rsnOpenG[id]||null;
+    const openG=rsnOpenG[okey]||null;
     let a=0, paths='';
     W.groups.forEach(g=>{ if(!g.n) return; const a1=a+g.n/W.total*Math.PI*2;
       paths+='<path d="'+rsnArc(a,Math.min(a1,a+Math.PI*2-0.0001))+'" style="fill:'+(g.id==='none'?'url(#'+pid+')':'var(--rs-'+g.id+')')+'"'+(openG===g.id?' class="hl"':'')
-        +' onclick="'+stop+'rsnOpen(\''+id+'\',\''+g.id+'\')"><title>'+esc(g.name)+': '+g.n+' ('+rsnPct(g.n/W.total)+')</title></path>'; a=a1; });
+        +' onclick="'+op(g.id)+'"><title>'+esc(g.name)+': '+g.n+' ('+rsnPct(g.n/W.total)+')</title></path>'; a=a1; });
     h+='<div class="rsn-body"><svg class="rsn-donut'+(openG?' dim':'')+'" viewBox="0 0 220 220" role="img" aria-label="'+esc(title+', week of '+rsnShort(wk))+'">'
       +'<defs><pattern id="'+pid+'" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" style="fill:var(--rs-none)"/><rect width="2" height="5" style="fill:var(--rs-hatch)"/></pattern></defs>'
       +paths+'<text x="110" y="110" text-anchor="middle" style="fill:var(--ink);font-size:34px;font-weight:800">'+W.total+'</text>'
@@ -4480,19 +4478,63 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     W.groups.forEach(g=>{ const isO=openG===g.id, p=prevN(g.id);
       if(!g.n && !p) return;   /* a reason that's empty both weeks stays out of the table */
       const chg = p===null ? '<span class="rsn-dn">–</span>' : (g.n===p ? '<span class="rsn-dn">no change</span>' : (g.n>p?'▲ ':'▼ ')+Math.abs(g.n-p));
-      h+='<tr class="r'+(isO?' open':'')+'" tabindex="0" aria-expanded="'+isO+'" onclick="'+stop+'rsnOpen(\''+id+'\',\''+g.id+'\')" onkeydown="if(event.key===\'Enter\'){'+stop+'rsnOpen(\''+id+'\',\''+g.id+'\')}">'
+      h+='<tr class="r'+(isO?' open':'')+'" tabindex="0" aria-expanded="'+isO+'" onclick="'+op(g.id)+'" onkeydown="if(event.key===\'Enter\'){'+op(g.id)+'}">'
         +'<td><span class="rsn-sw" style="background:'+rsnFill(g.id)+'"></span>'+esc(g.name)+'<span class="rsn-car">'+(isO?'▾':'▸')+'</span></td>'
         +'<td>'+g.n+'</td><td>'+rsnPct(g.n/W.total)+'</td><td>'+chg+'</td></tr>';
       if(isO){ const cs=Object.keys(g.codes).sort((x,y)=>g.codes[y]-g.codes[x]);
         h+='<tr class="rsn-drill"><td colspan="4">'+(cs.length?'<ul>'+cs.map(c=>'<li><span>'+esc(c)+'</span><b>'+g.codes[c]+'</b></li>').join('')+'</ul>':'None this week')+'</td></tr>'; } });
     h+='</tbody></table></div>';
     /* the mix, week over week: the six newest weeks that have reasons; click one to look at it */
-    const weeks=ks.slice(-6);
+    const weeks=Object.keys(has).sort().slice(-6);
     if(weeks.length>1){
-      h+='<div class="rsn-mixhd">Reason mix, week over week</div><div class="rsn-mix">'+weeks.map(k=>{ const X=rsnWeek(kind,use,k);
+      h+='<div class="rsn-mixhd">Reason mix, week over week</div><div class="rsn-mix">'+weeks.map(k=>{ const X=rsnWeek(kind,use,k); if(!X) return '';
         return '<button type="button" class="rsn-col'+(k===wk?' sel':'')+'" aria-pressed="'+(k===wk)+'" aria-label="Show the week of '+esc(rsnShort(k))+'" onclick="'+stop+'rsnPick(\''+id+'\',\''+k+'\')">'
           +'<span class="n">'+X.total+'</span><span class="rsn-stk">'+X.groups.filter(g=>g.n).map(g=>'<i style="flex:'+g.n+';background:'+rsnFill(g.id)+'" title="'+esc(rsnShort(k)+' · '+g.name+': '+g.n+' ('+rsnPct(g.n/X.total)+')')+'"></i>').join('')+'</span>'
           +'<span class="wk">'+esc(rsnShort(k))+'</span></button>'; }).join('')+'</div>';
+    }
+    return h;
+  }
+  function rsnPanelHtml(R,thisW){
+    const kind=rsnKind(R); if(!kind) return '';
+    const parts=rsnParts(R); if(!parts.length) return '';
+    const id=R.id, cardWk=wkKey(thisW), pid='rsh-'+id;
+    const withData=parts.filter(m=>m.reasons && Object.keys(m.reasons).some(k=>rsnCodes(m,k)));
+    const sel=rsnLobSel[id];
+    const lob = withData.length<2 ? 'all' : ((sel==='all' || withData.some(m=>m.id===sel)) ? sel : 'split');
+    const use = (lob==='all' || lob==='split') ? parts : parts.filter(m=>m.id===lob);
+    const has=rsnHas(use,cardWk);
+    const ks=Object.keys(has).sort(), newest=ks[ks.length-1]||null;
+    const wk = (rsnWkSel[id] && has[rsnWkSel[id]]) ? rsnWkSel[id] : newest;
+    const title=kind==='breakage'?'Why orders broke':'Why customers churned';
+    const W = wk ? rsnWeek(kind,use,wk) : null;
+    /* checks: newest week filled, and each count's reasons add up to its number */
+    let st='Filled Sundays from Salesforce', warn=false, tip='The Sunday metrics task fills these from the same Salesforce records as each count.';
+    if(!newest){ st='No reasons yet'; warn=true; tip='Nothing has been filled yet. The Sunday metrics task fills these each Sunday morning.'; }
+    else if(newest<cardWk){ st='Not filled for the week of '+rsnShort(cardWk)+' yet'; warn=true; tip='The newest reasons are for the week of '+rsnShort(newest)+'. Check the Sunday task.'; }
+    else if(W){ const bad=use.map(m=>{ const C=rsnCodes(m,wk); if(!C) return null;
+        const sum=rsnSum(C), v=effNum(m,colFor(new Date(wk+'T00:00:00')));
+        return (v!==null && v!==sum) ? m.name+': reasons add to '+sum+', the count is '+v : null; }).filter(Boolean);
+      if(bad.length){ st='Reasons don’t match the count'; warn=true; tip=bad.join('\n'); } }
+    const stop='event.stopPropagation();';
+    let h='<div class="rsn" data-rsn="'+esc(id)+'" data-wk="'+esc(cardWk)+'" onclick="event.stopPropagation()">'
+      +'<div class="rsn-hd"><h4 class="rsn-h">'+esc(title)+(wk?' · week of '+esc(rsnShort(wk)):'')+'</h4>';
+    if(withData.length>1){
+      h+='<span class="rsn-lob" role="group" aria-label="Line of business">'
+        +[{id:'split',label:'Side by side'},{id:'all',label:'All'}].concat(withData.map(m=>({id:m.id,label:(lobOf(m)?LOB[lobOf(m)].label:m.name)}))).map(o=>
+          '<button type="button" class="'+(lob===o.id?'on':'')+'" aria-pressed="'+(lob===o.id)+'" onclick="'+stop+'rsnSetLob(\''+id+'\',\''+o.id+'\')">'+esc(o.label)+'</button>').join('')
+        +'</span>';
+    }
+    h+='<span class="rsn-st'+(warn?' warn':'')+'" title="'+esc(tip)+'">'+esc(st)+'</span></div><div class="rsn-bd">';
+    if(!W){ h+='<p class="rsn-empty">No reasons yet. They fill in from Salesforce every Sunday morning, with the counts.</p></div></div>'; return h; }
+    const unitOf=list=>(list.length===1 && lobOf(list[0])==='wireless') ? ['line','lines'] : RSN_UNIT[kind];
+    if(lob==='split'){
+      h+='<div class="rsn-split">'+withData.map(m=>{ const l=lobOf(m), lbl=l?LOB[l].label:m.name, u=unitOf([m]);
+          const n=rsnSum(rsnCodes(m,wk)), rate=rsnRateOf(m,wk);
+          return '<div class="rsn-side"><div class="rsn-side-hd">'+(l?LOB[l].icon:'')+'<b>'+esc(lbl)+'</b>'
+            +'<span>'+n+' '+esc(n===1?u[0]:u[1])+(rate && rate!=='—' ? ' · '+esc(rate) : '')+'</span></div>'
+            +rsnBodyHtml(kind,[m],wk,rsnHas([m],cardWk),id,id+'~'+m.id,pid+'-'+m.id,u)+'</div>'; }).join('')+'</div>';
+    } else {
+      h+=rsnBodyHtml(kind,use,wk,has,id,id,pid,unitOf(use));
     }
     h+='</div></div>';
     return h;
@@ -4500,9 +4542,9 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
   function rsnRedraw(id){ const R=metricsStore.find(x=>x.id===id); if(!R) return;
     document.querySelectorAll('.rsn[data-rsn="'+id+'"]').forEach(el=>{ const t=document.createElement('div');
       t.innerHTML=rsnPanelHtml(R,new Date(el.dataset.wk+'T00:00:00')); if(t.firstChild) el.replaceWith(t.firstChild); }); }
-  function rsnPick(id,wk){ rsnWkSel[id]=wk; rsnOpenG[id]=null; rsnRedraw(id); }
-  function rsnOpen(id,gid){ rsnOpenG[id] = rsnOpenG[id]===gid ? null : gid; rsnRedraw(id); }
-  function rsnSetLob(id,lob){ rsnLobSel[id]=lob; rsnOpenG[id]=null; rsnRedraw(id); }
+  function rsnPick(id,wk){ rsnWkSel[id]=wk; rsnClearOpen(id); rsnRedraw(id); }
+  function rsnOpen(id,gid,k){ const key=k||id; rsnOpenG[key] = rsnOpenG[key]===gid ? null : gid; rsnRedraw(id); }
+  function rsnSetLob(id,lob){ rsnLobSel[id]=lob; rsnClearOpen(id); rsnRedraw(id); }
   /* on the scorecard card: one line with the top reason; clicking it opens the full panel */
   function rsnTeaserHtml(R,thisW){
     const kind=rsnKind(R); if(!kind) return '';
@@ -5776,7 +5818,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     /* Breakage and Churn (and their lines of business): why, above the graph. Opening a line's
        own metric starts the panel on that line; a refresh of the same window keeps what you picked. */
     let rsnH=''; try{ const RH=rsnHostOf(m); if(RH){
-        if(rsnModalFor!==id){ rsnModalFor=id; const pt=rsnPartOf(RH,m); rsnLobSel[RH.id]=pt?pt.id:'all'; rsnWkSel[RH.id]=null; rsnOpenG[RH.id]=null; }
+        if(rsnModalFor!==id){ rsnModalFor=id; const pt=rsnPartOf(RH,m); rsnLobSel[RH.id]=pt?pt.id:'split'; rsnWkSel[RH.id]=null; rsnClearOpen(RH.id); }
         rsnH=rsnPanelHtml(RH,weekStarts(1,weekStartDay)[0]); } }catch(e){ console.warn('reasons panel failed', id, e); }
     document.getElementById('chBody').innerHTML=(herd?hpHtml():'')+rsnH+'<div class="hx-bar">'+seg+tools+'</div>'+chartHtml
       + '<div class="hx-hd"><h4>History</h4><div class="hx-btns"><button type="button" class="btn ghost sm" onclick="hxAll(true)">Expand all</button><button type="button" class="btn ghost sm" onclick="hxAll(false)">Collapse all</button></div></div>'
