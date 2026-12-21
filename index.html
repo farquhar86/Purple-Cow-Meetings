@@ -1115,6 +1115,8 @@
   .gf-tbl td.pos{color:#1c7a4e;} .gf-tbl td.neg{color:#c9302c;}
   .gf-tbl tr:last-child td,.gf-tbl tr:last-child th{border-bottom:none;}
   .gf-tbl td.end{font-weight:800;color:var(--heading);background:var(--lilac);}
+  .gf-pct{color:var(--muted);font-weight:400;font-size:.9em;}
+  .gf-goal{color:var(--purple);font-weight:700;font-size:.82em;}
   .disney-prompt{background:var(--lilac);border:1.5px solid var(--purple);border-radius:12px;padding:14px 16px;margin-bottom:14px;}
   .disney-tag{font-size:.66rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--purple);margin-bottom:5px;}
   .disney-q{font-size:1rem;font-weight:700;color:var(--heading);line-height:1.4;}
@@ -1765,7 +1767,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     <button class="sb-item" data-sec="special" onclick="navTo('special')"><span class="sb-ic">🚀</span>Special Projects</button>
     <button class="sb-item" data-sec="todos" onclick="navTo('todos')"><span class="sb-ic">✅</span>To-Dos</button>
     <button class="sb-item" data-sec="issues" onclick="navTo('issues')"><span class="sb-ic">⚠️</span>Issues</button>
-    <button class="sb-item manage-only" data-sec="swim" onclick="navTo('swim')"><span class="sb-ic">🏊</span>Swimlanes</button>
+    <button class="sb-item manage-only" data-sec="swim" onclick="navTo('swim')"><span class="sb-ic">🛤️</span>The Path</button>
     <button class="sb-item" data-sec="reviews" onclick="navTo('reviews')"><span class="sb-ic">📝</span>Quarterly Reviews</button>
     <button class="sb-item" data-sec="meetings" onclick="navTo('meetings')"><span class="sb-ic">🗓️</span>Meetings</button>
   </nav>
@@ -2787,7 +2789,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
 </div>
 <div id="screen-swim" style="display:none;">
   <div class="sec-head" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
-    <div><h1>🏊 Swimlanes</h1><p>The big blocks we’ll move quarter by quarter to get where we’re going.</p></div>
+    <div><h1>🛤️ The Path</h1><p>The big blocks we’ll move quarter by quarter to get where we’re going.</p></div>
     <div style="display:flex;gap:8px;align-items:center;">
       <button class="btn ghost sm swim-edit" onclick="openSwimRange()" title="Set the quarters shown">⚙ Quarters</button>
       <button class="btn swim-edit" onclick="openLaneModal()">➕ Add lane</button>
@@ -6472,22 +6474,39 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
   ];
   function herdNow(){ try{ const m=(metricsStore||[]).find(x=>String(x.name||'').trim().toLowerCase()==='active herd members'); if(!m||!m.values) return null;
     const ks=Object.keys(m.values).filter(k=>m.values[k]!=null && !isNaN(Number(m.values[k]))).sort(); if(!ks.length) return null; return Number(m.values[ks[ks.length-1]]); }catch(e){ return null; } }
+  /* pull a metric's quarter target (quarterGoals keyed 'YYYY-Q#', e.g. '2027-Q1'), falling
+     back to its default goal. The funnel numbers come from the scorecard where set. */
+  function mxByName(name){ return (metricsStore||[]).find(x=>String(x.name||'').trim().toLowerCase()===String(name).trim().toLowerCase()); }
+  function mxQTarget(m,fyq){ if(!m) return null; const qk=String(fyq).replace('FY',''); const qg=m.quarterGoals||{}; let v=qg[qk]; if(v===undefined||v===null||v==='') v=m.goal; return (v===''||v==null||isNaN(Number(v)))?null:Number(v); }
+  function gfSalesTarget(fyq){ const sales=mxByName('Sales');
+    if(sales){ const kids=(metricsStore||[]).filter(x=>x&&x.parent===sales.id); if(kids.length){ let s=0,any=false; kids.forEach(k=>{ const t=mxQTarget(k,fyq); if(t!=null){ s+=t; any=true; } }); if(any) return s; } const st=mxQTarget(sales,fyq); if(st!=null) return st; }
+    const msn=mxQTarget(mxByName('Marketing Sales Numbers'),fyq); if(msn!=null) return msn; return null; }
+  function gfRows(){ const now=herdNow(); const out=[]; let prev=null;
+    GROWTH_PLAN.forEach((base,i)=>{ const fyq=base.q;
+      let sales=gfSalesTarget(fyq); let br=mxQTarget(mxByName('Breakage %'),fyq); let ch=mxQTarget(mxByName('Churn %'),fyq);
+      const live=(sales!=null)||(br!=null)||(ch!=null);
+      if(sales==null) sales=base.sales; if(br==null) br=10; if(ch==null) ch=3;
+      const start=(i===0)?(now!=null?now:base.start):prev;
+      const breakage=Math.round(sales*br/100); const churn=Math.round(start*ch/100); const ending=Math.round(start+sales-breakage-churn);
+      out.push({fyq,start,sales,br,ch,breakage,churn,ending,herdTarget:mxQTarget(mxByName('Active Herd Members'),fyq),live});
+      prev=ending; });
+    return out; }
   function growthFunnelHtml(){
     if(!metricsLoaded){ try{ loadMetricsLocal(); }catch(e){} if(USE_DB){ try{ dbLoadMetrics().then(()=>{ if(screen==='swim') renderSwimlanes(); }); }catch(e){} } }
-    const nf=n=>Number(n).toLocaleString(); const P=GROWTH_PLAN; const now=herdNow();
+    const nf=n=>Number(n).toLocaleString(); const R=gfRows(); const now=herdNow(); const anyLive=R.some(r=>r.live);
     const lbl=q=>esc(String(q).replace('FY',''));
-    const rowHtml=(label,fn,cls)=>'<tr><th>'+label+'</th>'+P.map(p=>'<td class="'+(cls||'')+'">'+fn(p)+'</td>').join('')+'</tr>';
+    const rowHtml=(label,fn,cls)=>'<tr><th>'+label+'</th>'+R.map(r=>'<td class="'+(cls||'')+'">'+fn(r)+'</td>').join('')+'</tr>';
     let live='';
-    if(now!=null){ const gap=P[0].ending-now; live='<div class="gf-live">Herd today: <b>'+nf(now)+'</b> · '+lbl(P[0].q)+' target <b>'+nf(P[0].ending)+'</b> · gap <b>'+nf(Math.max(0,gap))+'</b></div>'; }
+    if(now!=null){ const gap=R[0].ending-now; live='<div class="gf-live">Herd today: <b>'+nf(now)+'</b> · '+lbl(R[0].fyq)+' target <b>'+nf(R[0].ending)+'</b> · gap <b>'+nf(Math.max(0,gap))+'</b></div>'; }
     return '<div class="gf-panel"><div class="gf-hd">🎯 3-Year Growth Funnel</div>'
-      +'<div class="gf-sub">The climb toward the BHAG — 50% of Atlantic homes (~515,000). The ending-customer line only grows if sales come in and breakage &amp; churn stay in check.</div>'
+      +'<div class="gf-sub">The climb toward the BHAG — 50% of Atlantic homes (~515,000). '+(anyLive?'Sales, breakage % and churn % pull from each quarter’s scorecard targets where you’ve set them; the rest use the default plan.':'Showing the default plan — set quarterly targets on the Sales, Breakage % and Churn % metrics and they’ll flow in here automatically.')+'</div>'
       + live
-      +'<div class="gf-scroll"><table class="gf-tbl"><thead><tr><th>Quarter</th>'+P.map(p=>'<th>'+lbl(p.q)+'</th>').join('')+'</tr></thead><tbody>'
-      + rowHtml('Starting', p=>nf(p.start))
-      + rowHtml('+ Internet sales', p=>nf(p.sales),'pos')
-      + rowHtml('− Breakage (10%)', p=>nf(p.breakage),'neg')
-      + rowHtml('− Churn (3%/q)', p=>nf(p.churn),'neg')
-      + rowHtml('= Ending customers', p=>'<b>'+nf(p.ending)+'</b>','end')
+      +'<div class="gf-scroll"><table class="gf-tbl"><thead><tr><th>Quarter</th>'+R.map(r=>'<th>'+lbl(r.fyq)+'</th>').join('')+'</tr></thead><tbody>'
+      + rowHtml('Starting', r=>nf(r.start))
+      + rowHtml('+ Internet sales', r=>nf(r.sales),'pos')
+      + rowHtml('− Breakage', r=>nf(r.breakage)+' <span class="gf-pct">('+r.br+'%)</span>','neg')
+      + rowHtml('− Churn', r=>nf(r.churn)+' <span class="gf-pct">('+r.ch+'%)</span>','neg')
+      + rowHtml('= Ending customers', r=>'<b>'+nf(r.ending)+'</b>'+(r.herdTarget!=null&&Math.abs(r.herdTarget-r.ending)>1?' <span class="gf-goal">goal '+nf(r.herdTarget)+'</span>':''),'end')
       +'</tbody></table></div></div>';
   }
   function renderSwimlanes(){
