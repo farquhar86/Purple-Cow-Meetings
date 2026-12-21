@@ -1089,6 +1089,18 @@
   .mtg-prigroup-hd .nm{font-weight:700;font-size:.86rem;color:var(--heading);}
   .mtg-prigroup-hd .cnt{margin-left:auto;font-size:.72rem;font-weight:700;color:var(--muted);background:var(--lilac);border-radius:999px;padding:1px 9px;}
   .mtg-prigroup-hd .rolled{font-size:.7rem;font-weight:600;color:var(--muted);border:1px dashed var(--line);border-radius:999px;padding:1px 8px;}
+  .gf-panel{background:var(--card);border:2px solid var(--ink);box-shadow:var(--hard-lg);border-radius:14px;padding:16px 18px;margin-bottom:20px;}
+  .gf-hd{font-family:var(--font-display);font-weight:400;letter-spacing:.015em;font-size:1.25rem;color:var(--heading);}
+  .gf-sub{font-size:.85rem;color:var(--muted);margin:4px 0 10px;max-width:900px;}
+  .gf-live{display:inline-block;background:var(--lilac);border-radius:999px;padding:5px 12px;font-size:.85rem;color:var(--heading);margin-bottom:12px;}
+  .gf-scroll{overflow-x:auto;}
+  .gf-tbl{border-collapse:collapse;font-size:.8rem;white-space:nowrap;}
+  .gf-tbl th,.gf-tbl td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:right;}
+  .gf-tbl thead th{color:var(--muted);font-size:.7rem;text-transform:uppercase;letter-spacing:.03em;border-bottom:1.5px solid var(--line);}
+  .gf-tbl tbody th{text-align:left;font-weight:700;color:var(--heading);position:sticky;left:0;background:var(--card);}
+  .gf-tbl td.pos{color:#1c7a4e;} .gf-tbl td.neg{color:#c9302c;}
+  .gf-tbl tr:last-child td,.gf-tbl tr:last-child th{border-bottom:none;}
+  .gf-tbl td.end{font-weight:800;color:var(--heading);background:var(--lilac);}
   .disney-prompt{background:var(--lilac);border:1.5px solid var(--purple);border-radius:12px;padding:14px 16px;margin-bottom:14px;}
   .disney-tag{font-size:.66rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--purple);margin-bottom:5px;}
   .disney-q{font-size:1rem;font-weight:700;color:var(--heading);line-height:1.4;}
@@ -6384,12 +6396,50 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     saveSwimLocal(); }
   function renderSwimSection(){ ensureSwim().then(()=>renderSwimlanes()); }
   function refreshSwim(){ swLoaded=false; renderSwimSection(); showToast('Swimlanes refreshed'); }
+  /* 3-year growth funnel — the macro plan (targets) with the live herd number pulled in.
+     ending = starting + internet sales − breakage − churn, worked back from the 75k/100k/130k
+     ladder toward the BHAG (~515k = 50% of Atlantic homes). */
+  const GROWTH_PLAN=[
+    {q:'FY2027-Q1',start:50000,sales:8000,breakage:800,churn:1500,ending:55700},
+    {q:'FY2027-Q2',start:55700,sales:8500,breakage:850,churn:1671,ending:61679},
+    {q:'FY2027-Q3',start:61679,sales:9500,breakage:950,churn:1850,ending:68379},
+    {q:'FY2027-Q4',start:68379,sales:10000,breakage:1000,churn:2051,ending:75328},
+    {q:'FY2028-Q1',start:75328,sales:9000,breakage:900,churn:2260,ending:81168},
+    {q:'FY2028-Q2',start:81168,sales:9500,breakage:950,churn:2435,ending:87283},
+    {q:'FY2028-Q3',start:87283,sales:10000,breakage:1000,churn:2618,ending:93665},
+    {q:'FY2028-Q4',start:93665,sales:10500,breakage:1050,churn:2810,ending:100305},
+    {q:'FY2029-Q1',start:100305,sales:11000,breakage:1100,churn:3009,ending:107196},
+    {q:'FY2029-Q2',start:107196,sales:12000,breakage:1200,churn:3216,ending:114780},
+    {q:'FY2029-Q3',start:114780,sales:12500,breakage:1250,churn:3443,ending:122587},
+    {q:'FY2029-Q4',start:122587,sales:13000,breakage:1300,churn:3678,ending:130609}
+  ];
+  function herdNow(){ try{ const m=(metricsStore||[]).find(x=>String(x.name||'').trim().toLowerCase()==='active herd members'); if(!m||!m.values) return null;
+    const ks=Object.keys(m.values).filter(k=>m.values[k]!=null && !isNaN(Number(m.values[k]))).sort(); if(!ks.length) return null; return Number(m.values[ks[ks.length-1]]); }catch(e){ return null; } }
+  function growthFunnelHtml(){
+    if(!metricsLoaded){ try{ loadMetricsLocal(); }catch(e){} if(USE_DB){ try{ dbLoadMetrics().then(()=>{ if(screen==='swim') renderSwimlanes(); }); }catch(e){} } }
+    const nf=n=>Number(n).toLocaleString(); const P=GROWTH_PLAN; const now=herdNow();
+    const lbl=q=>esc(String(q).replace('FY',''));
+    const rowHtml=(label,fn,cls)=>'<tr><th>'+label+'</th>'+P.map(p=>'<td class="'+(cls||'')+'">'+fn(p)+'</td>').join('')+'</tr>';
+    let live='';
+    if(now!=null){ const gap=P[0].ending-now; live='<div class="gf-live">Herd today: <b>'+nf(now)+'</b> · '+lbl(P[0].q)+' target <b>'+nf(P[0].ending)+'</b> · gap <b>'+nf(Math.max(0,gap))+'</b></div>'; }
+    return '<div class="gf-panel"><div class="gf-hd">🎯 3-Year Growth Funnel</div>'
+      +'<div class="gf-sub">The climb toward the BHAG — 50% of Atlantic homes (~515,000). The ending-customer line only grows if sales come in and breakage &amp; churn stay in check.</div>'
+      + live
+      +'<div class="gf-scroll"><table class="gf-tbl"><thead><tr><th>Quarter</th>'+P.map(p=>'<th>'+lbl(p.q)+'</th>').join('')+'</tr></thead><tbody>'
+      + rowHtml('Starting', p=>nf(p.start))
+      + rowHtml('+ Internet sales', p=>nf(p.sales),'pos')
+      + rowHtml('− Breakage (10%)', p=>nf(p.breakage),'neg')
+      + rowHtml('− Churn (3%/q)', p=>nf(p.churn),'neg')
+      + rowHtml('= Ending customers', p=>'<b>'+nf(p.ending)+'</b>','end')
+      +'</tbody></table></div></div>';
+  }
   function renderSwimlanes(){
     const wrap=document.getElementById('swimWrap'); if(!wrap) return;
     const edit=canEditSwim(); document.body.classList.toggle('swim-can-edit', edit);
+    const funnel=growthFunnelHtml();
     const qs=swQuarters();
     const lanes=swLanes.slice().sort((a,b)=>((a.data.ord||0)-(b.data.ord||0)));
-    if(!lanes.length){ wrap.innerHTML='<div class="mtg-empty">No lanes yet. '+(edit?'Click <b>➕ Add lane</b> to start.':'Nothing here yet.')+'</div>'; return; }
+    if(!lanes.length){ wrap.innerHTML=funnel+'<div class="mtg-empty">No lanes yet. '+(edit?'Click <b>➕ Add lane</b> to start.':'Nothing here yet.')+'</div>'; return; }
     let h='<div class="swim-scroll"><div class="swim-grid" style="--cols:'+qs.length+'">';
     h+='<div class="swim-corner"></div>';
     qs.forEach((q,i)=>{ h+='<div class="swim-qh"><span class="qn">'+(i+1)+'</span>'+esc(q)+'</div>'; });
@@ -6407,7 +6457,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       });
     });
     h+='</div></div>';
-    wrap.innerHTML=h;
+    wrap.innerHTML=funnel+h;
     if(edit) enableSwimDrag();
   }
   function swCardHtml(c,edit){ const col=swColor(c.data.color);
