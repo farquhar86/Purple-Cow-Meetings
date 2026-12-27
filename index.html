@@ -6558,7 +6558,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     const qk=String(fyq).replace('FY',''); const v=String(val==null?'':val).trim(); m.quarterGoals=m.quarterGoals||{};
     if(v===''||isNaN(Number(v))) delete m.quarterGoals[qk]; else m.quarterGoals[qk]=Number(v);
     saveMetricsLocal(); dbUpsertMetric(m); showToast('Target saved to '+m.name+' · '+qk); renderSwimlanes(); }
-  const SW_TAGS=['Company Growth','Herd Life','Tech','Product Development'];
+  const SW_TAGS=['Product Development','Marketing','Sales','Training','Tech','Process','Customer Experience','Pricing'];
   let gfYear=null, gfOpenLever={}, gfEditTargets=false;
   function gfToggleEdit(){ gfEditTargets=!gfEditTargets; renderSwimlanes(); }
   /* ---- target vs. where we're actually headed ----
