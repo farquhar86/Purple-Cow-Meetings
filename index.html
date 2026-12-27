@@ -1117,6 +1117,36 @@
   .gf-tbl td.end{font-weight:800;color:var(--heading);background:var(--lilac);}
   .gf-pct{color:var(--muted);font-weight:400;font-size:.9em;}
   .gf-goal{color:var(--purple);font-weight:700;font-size:.82em;}
+  .gf-link{cursor:pointer;color:var(--purple);}
+  .gf-link:hover{text-decoration:underline;}
+  .sw-strat-hd{font-size:.9rem;color:var(--muted);margin:4px 0 10px;max-width:900px;}
+  .sw-lanes{display:flex;flex-direction:column;gap:10px;}
+  .sw-lane{border:1.5px solid var(--ink);border-radius:12px;background:var(--card);box-shadow:var(--hard);overflow:hidden;}
+  .sw-lane-hd{display:flex;align-items:center;gap:9px;padding:11px 14px;cursor:pointer;user-select:none;}
+  .sw-lane-hd:hover{background:var(--lilac);}
+  .sw-caret{transition:transform .12s;font-size:.75rem;color:var(--muted);}
+  .sw-lane.open .sw-caret{transform:rotate(90deg);}
+  .sw-lane-hd img,.sw-lane-hd .tm-initials{width:24px;height:24px;border-radius:50%;}
+  .sw-name{font-weight:800;color:var(--heading);flex:1;}
+  .sw-count{font-size:.72rem;font-weight:700;color:var(--muted);background:var(--lilac);border-radius:999px;padding:1px 9px;}
+  .sw-ed{border:none;background:none;cursor:pointer;color:var(--muted);font-size:.9rem;}
+  .sw-lane-body{border-top:1px solid var(--line);padding:10px 12px;}
+  .sw-qrow{display:flex;gap:10px;overflow-x:auto;}
+  .sw-qcol{flex:0 0 190px;min-width:190px;background:var(--bg);border-radius:10px;padding:8px;}
+  .sw-qh{font-size:.68rem;font-weight:800;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);margin-bottom:6px;}
+  .sw-empty{color:var(--muted);font-size:.85rem;font-style:italic;padding:2px;}
+  .sw-basenote{font-size:.8rem;color:var(--muted);margin-bottom:8px;}
+  .pw-wrap{position:relative;display:block;}
+  .pw-wrap input{width:100%;padding-right:40px;}
+  .pw-eye{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:none;background:none;cursor:pointer;font-size:1rem;line-height:1;padding:4px;opacity:.7;}
+  .pw-eye:hover{opacity:1;}
+  .sw-sum{font-size:.72rem;line-height:1.35;color:var(--muted);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 7px;margin-bottom:6px;}
+  .sw-sum.ok{color:#1c7a4e;border-color:#1c7a4e;background:#e3f5ec;}
+  .sw-sum.short{color:#c9302c;border-color:#e9b8b5;background:#fbe6e5;}
+  .sw-impact{margin-top:5px;font-size:.7rem;font-weight:800;color:var(--heading);background:rgba(255,255,255,.65);border-radius:999px;padding:1px 8px;display:inline-block;}
+  .sw-impact.none{font-weight:600;color:var(--muted);font-style:italic;}
+  .sw-qcol .swim-add{width:100%;margin-top:4px;border:1px dashed var(--line);background:none;border-radius:8px;padding:5px;color:var(--muted);cursor:pointer;font-size:.8rem;}
+  .sw-qcol .swim-add:hover{border-color:var(--purple);color:var(--purple);}
   .disney-prompt{background:var(--lilac);border:1.5px solid var(--purple);border-radius:12px;padding:14px 16px;margin-bottom:14px;}
   .disney-tag{font-size:.66rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--purple);margin-bottom:5px;}
   .disney-q{font-size:1rem;font-weight:700;color:var(--heading);line-height:1.4;}
@@ -1767,7 +1797,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     <button class="sb-item" data-sec="special" onclick="navTo('special')"><span class="sb-ic">🚀</span>Special Projects</button>
     <button class="sb-item" data-sec="todos" onclick="navTo('todos')"><span class="sb-ic">✅</span>To-Dos</button>
     <button class="sb-item" data-sec="issues" onclick="navTo('issues')"><span class="sb-ic">⚠️</span>Issues</button>
-    <button class="sb-item manage-only" data-sec="swim" onclick="navTo('swim')"><span class="sb-ic">🛤️</span>The Path</button>
+    <button class="sb-item manage-only" data-sec="swim" onclick="navTo('swim')"><span class="sb-ic">🎯</span>Strategy</button>
     <button class="sb-item" data-sec="reviews" onclick="navTo('reviews')"><span class="sb-ic">📝</span>Quarterly Reviews</button>
     <button class="sb-item" data-sec="meetings" onclick="navTo('meetings')"><span class="sb-ic">🗓️</span>Meetings</button>
   </nav>
@@ -2789,7 +2819,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
 </div>
 <div id="screen-swim" style="display:none;">
   <div class="sec-head" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
-    <div><h1>🛤️ The Path</h1><p>The big blocks we’ll move quarter by quarter to get where we’re going.</p></div>
+    <div><h1>🎯 Strategy</h1><p>The funnel we’re driving — and, lever by lever, what we’re doing each quarter to hit it.</p></div>
     <div style="display:flex;gap:8px;align-items:center;">
       <button class="btn ghost sm swim-edit" onclick="openSwimRange()" title="Set the quarters shown">⚙ Quarters</button>
       <button class="btn swim-edit" onclick="openLaneModal()">➕ Add lane</button>
@@ -2828,6 +2858,11 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     <textarea id="swc-text" rows="4" placeholder="e.g. Launch Small Business internet play" style="width:100%;"></textarea>
     <label style="margin-top:10px;display:block;">Quarter</label>
     <select id="swc-qsel" style="width:100%;"></select>
+    <div id="swc-impact-row" style="display:none;margin-top:10px;">
+      <label id="swc-impact-lbl" style="display:block;">Expected impact</label>
+      <input type="number" step="any" min="0" id="swc-impact" style="width:100%;" placeholder="">
+      <p class="block-desc" id="swc-impact-hint" style="margin:4px 0 0;font-size:.76rem;"></p>
+    </div>
     <label style="margin-top:10px;display:block;">Colour</label>
     <div id="swc-colors" class="sw-colorrow"></div>
     <div class="lock-err" id="swcErr"></div>
@@ -6454,7 +6489,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     swCards.filter(c=>c.data.laneId==='swl-targets').forEach(c=>{ const t=SWIM_TARGET_TEXT[c.data.q]; if(t && c.data.text!==t){ c.data.text=t; c.data.color='amber'; dbUpsertSwim(c); } });
     saveSwimLocal(); }
   function renderSwimSection(){ ensureSwim().then(()=>renderSwimlanes()); }
-  function refreshSwim(){ swLoaded=false; renderSwimSection(); showToast('Swimlanes refreshed'); }
+  function refreshSwim(){ swLoaded=false; renderSwimSection(); showToast('Strategy refreshed'); }
   /* 3-year growth funnel — the macro plan (targets) with the live herd number pulled in.
      ending = starting + internet sales − breakage − churn, worked back from the 75k/100k/130k
      ladder toward the BHAG (~515k = 50% of Atlantic homes). */
@@ -6503,41 +6538,93 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       + live
       +'<div class="gf-scroll"><table class="gf-tbl"><thead><tr><th>Quarter</th>'+R.map(r=>'<th>'+lbl(r.fyq)+'</th>').join('')+'</tr></thead><tbody>'
       + rowHtml('Starting', r=>nf(r.start))
-      + rowHtml('+ Internet sales', r=>nf(r.sales),'pos')
-      + rowHtml('− Breakage', r=>nf(r.breakage)+' <span class="gf-pct">('+r.br+'%)</span>','neg')
-      + rowHtml('− Churn', r=>nf(r.churn)+' <span class="gf-pct">('+r.ch+'%)</span>','neg')
+      + rowHtml('<span class="gf-link" onclick="swOpenScroll(\'swl-sales\')">+ Internet sales ▾</span>', r=>nf(r.sales),'pos')
+      + rowHtml('<span class="gf-link" onclick="swOpenScroll(\'swl-breakage\')">− Breakage ▾</span>', r=>nf(r.breakage)+' <span class="gf-pct">('+r.br+'%)</span>','neg')
+      + rowHtml('<span class="gf-link" onclick="swOpenScroll(\'swl-churn\')">− Churn ▾</span>', r=>nf(r.churn)+' <span class="gf-pct">('+r.ch+'%)</span>','neg')
       + rowHtml('= Ending customers', r=>'<b>'+nf(r.ending)+'</b>'+(r.herdTarget!=null&&Math.abs(r.herdTarget-r.ending)>1?' <span class="gf-goal">goal '+nf(r.herdTarget)+'</span>':''),'end')
       +'</tbody></table></div></div>';
   }
+  /* the old funnel-text lane is replaced by the funnel table; the three levers get their
+     own expandable lanes. Other lanes (Herd Life, Tech, Projects…) stay as strategy lanes. */
+  const SW_HIDE=['swl-targets'];
+  const LEVER_LANES=[
+    {id:'swl-sales',    name:'Internet Sales — how we drive it', color:'green'},
+    {id:'swl-breakage', name:'Breakage — how we cut it',        color:'amber'},
+    {id:'swl-churn',    name:'Churn — how we cut it',           color:'pink'}
+  ];
+  let swOpenLanes={};
+  function swLaneOpen(id){ return (swOpenLanes[id]!==undefined) ? swOpenLanes[id] : LEVER_LANES.some(L=>L.id===id); }
+  function swToggleLane(id){ swOpenLanes[id]=!swLaneOpen(id); renderSwimlanes(); }
+  function swOpenScroll(id){ swOpenLanes[id]=true; renderSwimlanes(); setTimeout(()=>{ const el=document.querySelector('.sw-lane[data-lane="'+id+'"]'); if(el) el.scrollIntoView({behavior:'smooth',block:'center'}); },30); }
   function renderSwimlanes(){
     const wrap=document.getElementById('swimWrap'); if(!wrap) return;
     const edit=canEditSwim(); document.body.classList.toggle('swim-can-edit', edit);
     const funnel=growthFunnelHtml();
     const qs=swQuarters();
-    const lanes=swLanes.slice().sort((a,b)=>((a.data.ord||0)-(b.data.ord||0)));
-    if(!lanes.length){ wrap.innerHTML=funnel+'<div class="mtg-empty">No lanes yet. '+(edit?'Click <b>➕ Add lane</b> to start.':'Nothing here yet.')+'</div>'; return; }
-    let h='<div class="swim-scroll"><div class="swim-grid" style="--cols:'+qs.length+'">';
-    h+='<div class="swim-corner"></div>';
-    qs.forEach((q,i)=>{ h+='<div class="swim-qh"><span class="qn">'+(i+1)+'</span>'+esc(q)+'</div>'; });
-    lanes.forEach(l=>{ const col=swColor(l.data.color);
-      h+='<div class="swim-lane-hd" style="background:'+col.hd+'">'
-        +(l.data.owner?avatarHtml(resolvePerson(l.data.owner)):'')
-        +'<span class="swl-name">'+esc(l.data.name||'Lane')+'</span>'
-        +(edit?'<span class="swl-tools"><button title="Edit lane" onclick="openLaneModal(\''+l.id+'\')">✎</button></span>':'')
+    // make sure the three lever lanes exist (seed once)
+    LEVER_LANES.forEach(L=>{ if(!swLanes.some(l=>l.id===L.id)){ const ord=(swLanes.length?Math.max.apply(null,swLanes.map(x=>Number(x.data.ord)||0)):0)+1; const row={id:L.id,kind:'lane',data:{name:L.name,color:L.color,ord:ord}}; swLanes.push(row); dbUpsertSwim(row); } });
+    const levers=LEVER_LANES.map(L=>swLanes.find(l=>l.id===L.id)).filter(Boolean);
+    const others=swLanes.filter(l=>SW_HIDE.indexOf(l.id)<0 && !LEVER_LANES.some(L=>L.id===l.id)).sort((a,b)=>((a.data.ord||0)-(b.data.ord||0)));
+    const lanes=levers.concat(others);
+    let h=funnel+'<div class="sw-strat-hd">Strategy — lever by lever, what we’re doing each quarter to hit the funnel. Expand a lane and add the initiatives &amp; priorities that drive it.</div><div class="sw-lanes">';
+    lanes.forEach(l=>{ const col=swColor(l.data.color); const open=swLaneOpen(l.id);
+      const count=swCards.filter(c=>c.data.laneId===l.id).length;
+      h+='<div class="sw-lane'+(open?' open':'')+'" data-lane="'+l.id+'">'
+        +'<div class="sw-lane-hd" style="border-left:5px solid '+col.hd+'" onclick="swToggleLane(\''+l.id+'\')">'
+          +'<span class="sw-caret">▶</span>'
+          +(l.data.owner?avatarHtml(resolvePerson(l.data.owner)):'')
+          +'<span class="sw-name">'+esc(l.data.name||'Lane')+'</span>'
+          +'<span class="sw-count">'+count+'</span>'
+          +(edit?'<button class="sw-ed" title="Edit lane" onclick="event.stopPropagation();openLaneModal(\''+l.id+'\')">✎</button>':'')
         +'</div>';
-      qs.forEach(q=>{ const cards=swCards.filter(c=>c.data.laneId===l.id && c.data.q===q).sort((a,b)=>((a.data.ord||0)-(b.data.ord||0)));
-        h+='<div class="swim-cell" data-lane="'+l.id+'" data-q="'+esc(q)+'">'
-          + cards.map(c=>swCardHtml(c,edit)).join('')
-          + (edit?'<button class="swim-add" title="Add a block" onclick="openSwCard(\''+l.id+'\',\''+esc(q)+'\')">＋</button>':'')
-          + '</div>';
-      });
+      if(open){
+        const kind=swLeverKind(l.id); const base=(kind==='breakage'||kind==='churn')?swRateBaseline(kind==='breakage'?'Breakage %':'Churn %'):null;
+        h+='<div class="sw-lane-body">';
+        if(kind==='sales') h+='<div class="sw-basenote">Give each priority the internet sales it should add. Each quarter totals up against that quarter’s sales target.</div>';
+        else if(kind) h+='<div class="sw-basenote">'+(base?('Last full quarter ('+esc(base.fyq.replace('FY',''))+') landed at <b>'+(Math.round(base.value*100)/100)+'%</b>. '):'')+'Give each priority the percentage points it should cut; cuts carry forward and are compared with each quarter’s target.</div>';
+        h+='<div class="sw-qrow">';
+        qs.forEach(q=>{ const cards=swCards.filter(c=>c.data.laneId===l.id && c.data.q===q).sort((a,b)=>((a.data.ord||0)-(b.data.ord||0)));
+          h+='<div class="sw-qcol"><div class="sw-qh">'+esc(String(q).replace('FY',''))+'</div>'
+            + (kind?swLeverSummary(kind,q,base):'')
+            + cards.map(c=>swCardHtml(c,edit)).join('')
+            + (edit?'<button class="swim-add" onclick="openSwCard(\''+l.id+'\',\''+esc(q)+'\')">＋ add</button>':(cards.length?'':'<div class="sw-empty">—</div>'))
+            +'</div>';
+        });
+        h+='</div></div>';
+      }
+      h+='</div>';
     });
-    h+='</div></div>';
-    wrap.innerHTML=funnel+h;
-    if(edit) enableSwimDrag();
+    h+='</div>';
+    if(edit) h+='<div style="margin-top:12px;"><button class="btn ghost sm" onclick="openLaneModal()">➕ Add strategy lane</button></div>';
+    wrap.innerHTML=h;
   }
+  /* which funnel lever a lane feeds, if any */
+  function swLeverKind(laneId){ return laneId==='swl-sales'?'sales':laneId==='swl-breakage'?'breakage':laneId==='swl-churn'?'churn':''; }
+  function swImpactChip(c){ const k=swLeverKind(c.data.laneId); if(!k) return ''; const v=c.data.impact;
+    if(v==null||isNaN(Number(v))) return '<div class="sw-impact none">no impact set</div>';
+    return '<div class="sw-impact">'+(k==='sales' ? ('+'+Number(v).toLocaleString()+' sales') : ('−'+Number(v)+' pts '+k))+'</div>'; }
+  /* last full quarter's actual for a rate metric — the starting point the planned cuts come off */
+  function swRateBaseline(name){ try{ const m=mxByName(name); if(!m) return null; normalizeMetric(m);
+      const pk=prevQuarterKey(quarterKeyOf(new Date())); const a=cgActual(m, mxRangeFor('q',pk));
+      return (a==null||isNaN(Number(a)))?null:{value:Number(a), fyq:'FY'+pk}; }catch(e){ return null; } }
+  /* per-quarter roll-up for a lever lane: planned impact vs that quarter's target */
+  function swLeverSummary(kind,q,base){
+    const laneId='swl-'+kind; const sum=list=>list.reduce((a,c)=>a+(Number(c.data.impact)||0),0);
+    const r1=n=>Math.round(n*100)/100;
+    if(kind==='sales'){ const planned=sum(swCards.filter(c=>c.data.laneId===laneId && c.data.q===q)); const t=gfSalesTarget(q);
+      if(t==null) return planned?'<div class="sw-sum">Planned +'+planned.toLocaleString()+'</div>':'';
+      const pct=t?Math.round(planned/t*100):0; const ok=planned>=t;
+      return '<div class="sw-sum '+(ok?'ok':'short')+'">Planned <b>'+planned.toLocaleString()+'</b> of '+Number(t).toLocaleString()+' ('+pct+'%)'+(ok?'':'<br>'+(t-planned).toLocaleString()+' not yet accounted for')+'</div>'; }
+    const t=mxQTarget(mxByName(kind==='breakage'?'Breakage %':'Churn %'),q);
+    const inQ=sum(swCards.filter(c=>c.data.laneId===laneId && c.data.q===q));
+    if(!base || q<=base.fyq){ return (inQ||t!=null)?'<div class="sw-sum">'+(inQ?'−'+r1(inQ)+' pts planned':'')+(t!=null?(inQ?' · ':'')+'target '+t+'%':'')+'</div>':''; }
+    const cum=sum(swCards.filter(c=>c.data.laneId===laneId && c.data.q>base.fyq && c.data.q<=q));
+    const proj=Math.max(0,r1(base.value-cum));
+    if(t==null) return '<div class="sw-sum">Projected <b>'+proj+'%</b> (−'+r1(cum)+' pts planned)</div>';
+    const ok=proj<=t;
+    return '<div class="sw-sum '+(ok?'ok':'short')+'">Projected <b>'+proj+'%</b> vs target '+t+'%'+(ok?'':'<br>'+r1(proj-t)+' pts still to find')+'</div>'; }
   function swCardHtml(c,edit){ const col=swColor(c.data.color);
-    return '<div class="swim-card" draggable="'+(edit?'true':'false')+'" data-id="'+c.id+'" style="background:'+col.bg+'" '+(edit?'onclick="openSwCard(null,null,\''+c.id+'\')"':'')+'>'+esc(c.data.text||'').replace(/\n/g,'<br>')+'</div>'; }
+    return '<div class="swim-card" draggable="'+(edit?'true':'false')+'" data-id="'+c.id+'" style="background:'+col.bg+'" '+(edit?'onclick="openSwCard(null,null,\''+c.id+'\')"':'')+'>'+esc(c.data.text||'').replace(/\n/g,'<br>')+swImpactChip(c)+'</div>'; }
   function enableSwimDrag(){
     document.querySelectorAll('#swimWrap .swim-card[draggable=true]').forEach(c=>{ if(c.dataset.dnd) return; c.dataset.dnd='1';
       c.addEventListener('dragstart',e=>{ swDragId=c.getAttribute('data-id'); e.dataTransfer.effectAllowed='move'; try{e.dataTransfer.setData('text/plain',swDragId);}catch(_){}; setTimeout(()=>c.classList.add('dragging'),0); e.stopPropagation(); });
@@ -6580,6 +6667,12 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     document.getElementById('swc-id').value=editing?cardId:'';
     document.getElementById('swc-lane').value=editing?c.data.laneId:(laneId||'');
     document.getElementById('swc-text').value=editing?(c.data.text||''):'';
+    { const lid=editing?c.data.laneId:(laneId||''); const kind=swLeverKind(lid); const row=document.getElementById('swc-impact-row');
+      if(row){ row.style.display=kind?'block':'none';
+        if(kind){ document.getElementById('swc-impact-lbl').textContent = kind==='sales' ? 'Expected internet sales this adds (that quarter)' : ('Expected '+(kind==='breakage'?'breakage':'churn')+' reduction (percentage points)');
+          document.getElementById('swc-impact').placeholder = kind==='sales' ? 'e.g. 500' : 'e.g. 0.5';
+          document.getElementById('swc-impact-hint').textContent = kind==='sales' ? 'Counts toward that quarter’s internet sales target.' : 'A lasting improvement — it carries forward into the quarters after it.';
+          document.getElementById('swc-impact').value = (editing && c.data.impact!=null) ? c.data.impact : ''; } } }
     const qs=swQuarters(); const curQ=editing?c.data.q:(q||qs[0]);
     document.getElementById('swc-qsel').innerHTML=qs.map(x=>'<option value="'+esc(x)+'"'+(x===curQ?' selected':'')+'>'+esc(x)+'</option>').join('');
     swCardColorPick=editing?(c.data.color||'purple'):(laneColorForCard(laneId)||'purple'); renderColorRow('swc-colors',swCardColorPick,'card');
@@ -6588,10 +6681,20 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     setTimeout(()=>{ const t=document.getElementById('swc-text'); if(t) t.focus(); },50); }
   function laneColorForCard(laneId){ const l=swLanes.find(x=>x.id===laneId); return l?(l.data.color||'purple'):'purple'; }
   function closeSwCard(){ document.getElementById('swCardModal').classList.remove('show'); }
+  /* show/hide "eye" on every password field (login + set-password) */
+  function initPwEyes(){ try{ document.querySelectorAll('input[type="password"]').forEach(inp=>{ if(inp.dataset.eye) return; inp.dataset.eye='1';
+      const wrap=document.createElement('div'); wrap.className='pw-wrap'; if(inp.style.marginTop){ wrap.style.marginTop=inp.style.marginTop; inp.style.marginTop='0'; }
+      inp.parentNode.insertBefore(wrap,inp); wrap.appendChild(inp);
+      const b=document.createElement('button'); b.type='button'; b.className='pw-eye'; b.title='Show password'; b.setAttribute('aria-label','Show password'); b.textContent='👁';
+      b.addEventListener('click',()=>{ const show=inp.type==='password'; inp.type=show?'text':'password'; b.textContent=show?'🙈':'👁'; b.title=show?'Hide password':'Show password'; b.setAttribute('aria-label',b.title); inp.focus(); });
+      wrap.appendChild(b); }); }catch(e){} }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',initPwEyes); else initPwEyes();
   function saveSwCard(){ const text=document.getElementById('swc-text').value.trim(); if(!text){ document.getElementById('swcErr').textContent='Type the block.'; return; }
     const id=document.getElementById('swc-id').value; const laneId=document.getElementById('swc-lane').value; const q=document.getElementById('swc-qsel').value; let c;
     if(id){ c=swCards.find(x=>x.id===id); if(!c){ closeSwCard(); return; } c.data.text=text; c.data.q=q; c.data.color=swCardColorPick; }
     else { c={id:uid(),kind:'card',data:{laneId,q,text,color:swCardColorPick,ord:Date.now(),author:myEmail}}; swCards.push(c); }
+    if(swLeverKind(c.data.laneId)){ const iv=(document.getElementById('swc-impact')||{}).value; const n=Number(iv);
+      if(iv!==undefined && String(iv).trim()!=='' && !isNaN(n)) c.data.impact=Math.abs(n); else delete c.data.impact; }
     saveSwimLocal(); dbUpsertSwim(c); closeSwCard(); renderSwimlanes(); }
   function deleteSwCard(){ const id=document.getElementById('swc-id').value; const c=swCards.find(x=>x.id===id); if(!c) return; swCards=swCards.filter(x=>x.id!==id); saveSwimLocal(); dbDeleteSwim(id); closeSwCard(); renderSwimlanes(); }
   /* ----- quarter range modal ----- */
