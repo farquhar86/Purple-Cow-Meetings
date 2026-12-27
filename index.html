@@ -6608,6 +6608,9 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
   const GF_MOBILE_METRIC={msales:'Mobile Sales',mbreakage:'Mobile Breakage %',mchurn:'Mobile Churn %'};
   function gfRole(k){ k=String(k||''); return k.charAt(0)==='m' ? k.slice(1) : k; }
   function gfIsMobile(k){ return String(k||'').charAt(0)==='m'; }
+  /* jump from a Strategy lever to its metric on the Metrics tab, with its history & graph open */
+  function gfGoMetric(kind){ const m=gfTargetMetric(kind); if(!m){ showToast('No scorecard metric found for that lever'); return; }
+    navTo('metrics'); let tries=0; const open=()=>{ tries++; try{ if(screen==='metrics' && (metricsStore||[]).some(x=>x.id===m.id)){ openMetricChart(m.id); return; } }catch(e){} if(tries<12) setTimeout(open,250); }; setTimeout(open,250); }
   function gfSetBiz(b){ gfBiz=(b==='mobile')?'mobile':'internet'; gfEditTargets=false; gfSaveView(); renderSwimlanes(); }
   /* the internet levers read and write the same scorecard metrics the team already runs on
      (Wireline Sales / Wireline Breakage % / Wireline Churn %); older names are fallbacks only */
@@ -6798,7 +6801,9 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     const tIn=(k,r,v,cls)=>'<input type="number" step="any" class="gf-in '+(cls||'')+'" value="'+esc(String(v))+'" title="Set this quarter’s target — saves to the scorecard metric" onchange="gfSetTarget(\''+k+'\',\''+r.fyq+'\',this.value)">';
     const row=(label,fn,cls)=>'<tr><th>'+label+'</th>'+R.map(r=>'<td class="'+(cls||'')+'">'+fn(r)+'</td>').join('')+'</tr>';
     const lever=(k,text)=>{ const n=swCards.filter(c=>c.data.laneId===('swl-'+k) && c.data.q.slice(2,6)===gfYear).length;
-      return '<span class="gf-link" onclick="gfToggleLever(\''+k+'\')">'+(gfOpenLever[k]?'▾':'▸')+' '+text+'</span> <span class="sw-count">'+n+'</span>'; };
+      const mm=gfTargetMetric(k);
+      return '<span class="gf-link" onclick="gfToggleLever(\''+k+'\')">'+(gfOpenLever[k]?'▾':'▸')+' '+text+'</span> <span class="sw-count">'+n+'</span>'
+        +(mm?'<div class="gf-rowsub"><span class="gf-link" onclick="gfGoMetric(\''+k+'\')" title="Open this metric on the Metrics tab">📊 '+esc(mm.name)+' ↗</span></div>':''); };
     const drawer=k=>{ if(!gfOpenLever[k]) return ''; const laneId='swl-'+k;
       const base=gfBase(k);
       const note = (gfRole(k)==='sales' ? 'What we’ll do differently to sell more'+(mob?' mobile':'') : 'What we’ll do differently to cut '+(mob?'mobile ':'')+gfRole(k))
@@ -6814,7 +6819,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       +'<div class="gf-yearnav">'+(canAny?'<button class="btn '+(gfEditTargets?'':'ghost ')+'sm" style="margin-right:10px" onclick="gfToggleEdit()">'+(gfEditTargets?'✓ Done editing':'✎ Edit targets')+'</button>':'')+'<button class="btn ghost sm" '+(yi<=0?'disabled':'')+' onclick="gfSetYear(\''+(years[yi-1]||gfYear)+'\')">‹</button><span class="gf-year">'+esc(gfYear)+'</span><button class="btn ghost sm" '+(yi>=years.length-1?'disabled':'')+' onclick="gfSetYear(\''+(years[yi+1]||gfYear)+'\')">›</button></div></div>';
     if(now!=null) h+='<div class="gf-live">'+(mob?'Mobile lines today':'Herd today')+': <b>'+nf(now)+'</b> · '+lbl(all[0].fyq)+' ending target <b>'+nf(all[0].ending)+'</b>'+(all[0].hasTrack?' · trending to <b>'+nf(all[0].trackEnd)+'</b>':'')+'</div>';
     if(gfEditTargets) h+='<div class="gf-editnote">Editing targets — each change saves to that quarter on the scorecard metric. Click “Done editing” to lock them again.</div>';
-    h+='<div class="gf-src">Targets and actuals come from the scorecard: '+B.kinds.map(k=>{ const m=gfTargetMetric(k); return '<b>'+esc(m?m.name:'(no metric found)')+'</b>'; }).join(' · ')+'. Change a target here or on the Metrics tab and it changes in both places.</div>';
+    h+='<div class="gf-src">Targets and actuals come from the scorecard: '+B.kinds.map(k=>{ const m=gfTargetMetric(k); return m?'<span class="gf-link" style="font-weight:700" onclick="gfGoMetric(\''+k+'\')">'+esc(m.name)+' ↗</span>':'<b>(no metric found)</b>'; }).join(' · ')+'. Change a target here or on the Metrics tab and it changes in both places.</div>';
     if(edit) h+='<div class="gf-movebar"><span>Drop on a quarter to move it to another year:</span>'+all.filter(r=>r.fyq.slice(2,6)!==gfYear).map(r=>'<span class="gf-drop gf-chipdrop" data-q="'+r.fyq+'">'+lbl(r.fyq)+'</span>').join('')+'</div>';
     h+='<div class="gf-scroll"><table class="gf-tbl yr"><thead><tr><th></th>'+R.map(r=>'<th>'+lbl(r.fyq)+'</th>').join('')+'</tr></thead><tbody>'
       + row('Starting '+U+'<div class="gf-rowsub">'+(mob?'Lines':'Customers')+' at the start of the quarter — from '+esc(B.subs)+' on the scorecard unless we’ve set it</div>', r=>((gfEditTargets && edit && r.fyq===all[0].fyq)?'<input type="number" step="1" class="gf-in" value="'+(swConfig[B.startKey]!=null?esc(String(swConfig[B.startKey])):'')+'" placeholder="'+esc(String(r.start))+'" title="Set the starting count. Leave blank to use the scorecard." onchange="gfSetStart(this.value)">':nf(r.start))+'<div class="gf-rowsub">'+(r.startSrc==='set'?'set by us':r.startSrc==='actual'?'actual':r.startSrc==='today'?(mob?'lines today':'herd today'):r.startSrc==='target'?'if prior quarter hits target':'plan default')+'</div>')
