@@ -1159,6 +1159,7 @@
   .gf-biz{display:inline-flex;border:2px solid var(--ink);border-radius:999px;overflow:hidden;margin-bottom:12px;box-shadow:var(--hard);}
   .gf-biz button{border:none;background:var(--card);color:var(--heading);font-family:inherit;font-weight:800;font-size:.9rem;padding:7px 18px;cursor:pointer;}
   .gf-biz button.on{background:var(--purple);color:#fff;}
+  .gf-src{font-size:.76rem;color:var(--muted);margin:0 0 10px;}
   .gf-rowsub{font-size:.7rem;font-weight:400;color:var(--muted);line-height:1.25;margin-top:2px;}
   .gf-drawer .swim-card[draggable=true]{cursor:grab;}
   .gf-chart{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--muted);}
@@ -6608,7 +6609,10 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
   function gfRole(k){ k=String(k||''); return k.charAt(0)==='m' ? k.slice(1) : k; }
   function gfIsMobile(k){ return String(k||'').charAt(0)==='m'; }
   function gfSetBiz(b){ gfBiz=(b==='mobile')?'mobile':'internet'; gfEditTargets=false; gfSaveView(); renderSwimlanes(); }
-  function gfTargetMetric(kind){ if(gfIsMobile(kind)) return mxByName(GF_MOBILE_METRIC[kind]); return kind==='sales' ? (mxByName('Sales')||mxByName('Marketing Sales Numbers')) : mxByName(kind==='breakage'?'Breakage %':'Churn %'); }
+  /* the internet levers read and write the same scorecard metrics the team already runs on
+     (Wireline Sales / Wireline Breakage % / Wireline Churn %); older names are fallbacks only */
+  const GF_INTERNET_METRIC={sales:['Wireline Sales','Total Sales Number','Sales','Marketing Sales Numbers'],breakage:['Wireline Breakage %','Breakage %'],churn:['Wireline Churn %','Churn %']};
+  function gfTargetMetric(kind){ if(gfIsMobile(kind)) return mxByName(GF_MOBILE_METRIC[kind]); const names=GF_INTERNET_METRIC[kind]||[]; for(let i=0;i<names.length;i++){ const m=mxByName(names[i]); if(m) return m; } return null; }
   function gfSetTarget(kind,fyq,val){ const m=gfTargetMetric(kind); if(!m){ showToast('Couldn’t find that metric on the scorecard'); return; }
     if(!canEditSwim() || !canEditMetric(m)){ showToast('You can’t change that metric’s targets'); renderSwimlanes(); return; }
     const qk=String(fyq).replace('FY',''); const v=String(val==null?'':val).trim(); m.quarterGoals=m.quarterGoals||{};
@@ -6791,7 +6795,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       if(t.track!=null) s+='<div class="gf-trk '+(t.ok?'ok':'short')+'" title="Last full quarter’s actual, plus the priorities planned so far">Trending: <b>'+gfFmt(k,t.track)+'</b></div>';
       if(t.actual) s+='<div class="gf-act">'+(t.actual.partial?'So far':'Actual')+': <b>'+gfFmt(k,t.actual.value)+'</b>'+(t.actual.pace!=null?' · pacing '+t.actual.pace.toLocaleString():'')+'</div>';
       return s; };
-    const tIn=(k,r,v,cls)=>'<input type="number" step="any" class="gf-in '+(cls||'')+'" value="'+esc(String(v))+'" title="Set this quarter’s target" onchange="gfSetTarget(\''+k+'\',\''+r.fyq+'\',this.value)">';
+    const tIn=(k,r,v,cls)=>'<input type="number" step="any" class="gf-in '+(cls||'')+'" value="'+esc(String(v))+'" title="Set this quarter’s target — saves to the scorecard metric" onchange="gfSetTarget(\''+k+'\',\''+r.fyq+'\',this.value)">';
     const row=(label,fn,cls)=>'<tr><th>'+label+'</th>'+R.map(r=>'<td class="'+(cls||'')+'">'+fn(r)+'</td>').join('')+'</tr>';
     const lever=(k,text)=>{ const n=swCards.filter(c=>c.data.laneId===('swl-'+k) && c.data.q.slice(2,6)===gfYear).length;
       return '<span class="gf-link" onclick="gfToggleLever(\''+k+'\')">'+(gfOpenLever[k]?'▾':'▸')+' '+text+'</span> <span class="sw-count">'+n+'</span>'; };
@@ -6810,6 +6814,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       +'<div class="gf-yearnav">'+(canAny?'<button class="btn '+(gfEditTargets?'':'ghost ')+'sm" style="margin-right:10px" onclick="gfToggleEdit()">'+(gfEditTargets?'✓ Done editing':'✎ Edit targets')+'</button>':'')+'<button class="btn ghost sm" '+(yi<=0?'disabled':'')+' onclick="gfSetYear(\''+(years[yi-1]||gfYear)+'\')">‹</button><span class="gf-year">'+esc(gfYear)+'</span><button class="btn ghost sm" '+(yi>=years.length-1?'disabled':'')+' onclick="gfSetYear(\''+(years[yi+1]||gfYear)+'\')">›</button></div></div>';
     if(now!=null) h+='<div class="gf-live">'+(mob?'Mobile lines today':'Herd today')+': <b>'+nf(now)+'</b> · '+lbl(all[0].fyq)+' ending target <b>'+nf(all[0].ending)+'</b>'+(all[0].hasTrack?' · trending to <b>'+nf(all[0].trackEnd)+'</b>':'')+'</div>';
     if(gfEditTargets) h+='<div class="gf-editnote">Editing targets — each change saves to that quarter on the scorecard metric. Click “Done editing” to lock them again.</div>';
+    h+='<div class="gf-src">Targets and actuals come from the scorecard: '+B.kinds.map(k=>{ const m=gfTargetMetric(k); return '<b>'+esc(m?m.name:'(no metric found)')+'</b>'; }).join(' · ')+'. Change a target here or on the Metrics tab and it changes in both places.</div>';
     if(edit) h+='<div class="gf-movebar"><span>Drop on a quarter to move it to another year:</span>'+all.filter(r=>r.fyq.slice(2,6)!==gfYear).map(r=>'<span class="gf-drop gf-chipdrop" data-q="'+r.fyq+'">'+lbl(r.fyq)+'</span>').join('')+'</div>';
     h+='<div class="gf-scroll"><table class="gf-tbl yr"><thead><tr><th></th>'+R.map(r=>'<th>'+lbl(r.fyq)+'</th>').join('')+'</tr></thead><tbody>'
       + row('Starting '+U+'<div class="gf-rowsub">'+(mob?'Lines':'Customers')+' at the start of the quarter — from '+esc(B.subs)+' on the scorecard unless we’ve set it</div>', r=>((gfEditTargets && edit && r.fyq===all[0].fyq)?'<input type="number" step="1" class="gf-in" value="'+(swConfig[B.startKey]!=null?esc(String(swConfig[B.startKey])):'')+'" placeholder="'+esc(String(r.start))+'" title="Set the starting count. Leave blank to use the scorecard." onchange="gfSetStart(this.value)">':nf(r.start))+'<div class="gf-rowsub">'+(r.startSrc==='set'?'set by us':r.startSrc==='actual'?'actual':r.startSrc==='today'?(mob?'lines today':'herd today'):r.startSrc==='target'?'if prior quarter hits target':'plan default')+'</div>')
@@ -6847,10 +6852,10 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
   setInterval(()=>{ try{ if(typeof screen==='undefined' || screen!=='swim' || !USE_DB || swDragId) return;
       if(document.querySelector('.modal-ov.show')) return; const ae=document.activeElement; if(ae && (ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'||ae.tagName==='SELECT')) return;
       dbLoadSwim().then(()=>{ if(screen==='swim' && !swDragId && !document.querySelector('.modal-ov.show')) renderSwimlanes(); }).catch(()=>{}); }catch(e){} }, 30000);
-  function gfSalesTarget(fyq){ const sales=mxByName('Sales');
-    { const ex=mxQExplicit(sales,fyq); if(ex!=null) return ex; const ex2=mxQExplicit(mxByName('Marketing Sales Numbers'),fyq); if(ex2!=null) return ex2; }
-    if(sales){ const kids=(metricsStore||[]).filter(x=>x&&x.parent===sales.id); if(kids.length){ let s=0,any=false; kids.forEach(k=>{ const t=mxQTarget(k,fyq); if(t!=null){ s+=t; any=true; } }); if(any) return s; } const st=mxQTarget(sales,fyq); if(st!=null) return st; }
-    const msn=mxQTarget(mxByName('Marketing Sales Numbers'),fyq); if(msn!=null) return msn; return null; }
+  function gfSalesTarget(fyq){ const m=gfTargetMetric('sales'); if(!m) return null;
+    const ex=mxQExplicit(m,fyq); if(ex!=null) return ex;
+    const kids=(metricsStore||[]).filter(x=>x&&x.parent===m.id); if(kids.length){ let t=0,any=false; kids.forEach(k=>{ const v=mxQExplicit(k,fyq); if(v!=null){ t+=v; any=true; } }); if(any) return t; }
+    return mxQTarget(m,fyq); }
   function gfSubsNow(name){ try{ const m=mxByName(name); if(!m||!m.values) return null; const ks=Object.keys(m.values).filter(k=>m.values[k]!=null && m.values[k]!=='' && !isNaN(Number(m.values[k]))).sort(); return ks.length?Number(m.values[ks[ks.length-1]]):null; }catch(e){ return null; } }
   function gfRows(biz){ const B=GF_BIZ[biz||gfBiz], mob=(B===GF_BIZ.mobile), KS=B.kinds[0], KB=B.kinds[1], KC=B.kinds[2];
     const now=mob?gfSubsNow(B.subs):herdNow(); const out=[]; let prev=null, tPrev=null; const subsM=mxByName(B.subs);
