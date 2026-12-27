@@ -1137,6 +1137,19 @@
   .sw-empty{color:var(--muted);font-size:.85rem;font-style:italic;padding:2px;}
   .sw-basenote{font-size:.8rem;color:var(--muted);margin-bottom:8px;}
   .sw-how{opacity:.85;}
+  .gf-tgt{font-family:var(--font-display);font-size:1.35rem;letter-spacing:.01em;line-height:1.1;}
+  .gf-trk,.gf-act{font-size:.76rem;font-weight:600;margin-top:3px;color:var(--muted);}
+  .gf-trk.ok{color:#1c7a4e;} .gf-trk.short{color:#c9302c;}
+  .gf-act b{color:var(--heading);}
+  .gf-editnote{background:#fff6d9;border:1.5px solid #e0b93a;color:#5a4500;border-radius:10px;padding:8px 12px;font-size:.82rem;margin-bottom:10px;}
+  .gf-bd{font-size:.76rem;padding:7px 9px;}
+  .gf-bl{display:flex;justify-content:space-between;gap:8px;padding:1px 0;}
+  .gf-bl i{font-style:normal;opacity:.75;font-weight:400;}
+  .gf-bl.tgt{color:var(--heading);}
+  .gf-bl.tot{border-top:1px solid currentColor;margin-top:3px;padding-top:3px;}
+  .gf-bl.act{border-top:1px dashed var(--line);margin-top:4px;padding-top:4px;color:var(--heading);}
+  .gf-bl-gap{font-weight:800;margin-top:3px;}
+  .gf-bl-note{opacity:.8;margin:2px 0;}
   .gf-drawer .swim-card[draggable=true]{cursor:grab;}
   .gf-drawer .swim-card.dragging{opacity:.4;}
   .gf-tbl .gf-drawer td.gf-drop.over{background:var(--lilac-2);box-shadow:inset 0 0 0 2px var(--purple);}
@@ -6546,7 +6559,47 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     if(v===''||isNaN(Number(v))) delete m.quarterGoals[qk]; else m.quarterGoals[qk]=Number(v);
     saveMetricsLocal(); dbUpsertMetric(m); showToast('Target saved to '+m.name+' · '+qk); renderSwimlanes(); }
   const SW_TAGS=['Company Growth','Herd Life','Tech','Product Development'];
-  let gfYear=null, gfOpenLever={};
+  let gfYear=null, gfOpenLever={}, gfEditTargets=false;
+  function gfToggleEdit(){ gfEditTargets=!gfEditTargets; renderSwimlanes(); }
+  /* ---- target vs. where we're actually headed ----
+     Trending = what the last full quarter really did (so "change nothing" = same number again).
+     On track = trending + the impact of the priorities planned up to that quarter.
+     Actual   = what the scorecard shows for that quarter once it has started. */
+  function gfLeverMetric(kind){ return kind==='sales' ? gfTargetMetric('sales') : mxByName(kind==='breakage'?'Breakage %':'Churn %'); }
+  function gfBase(kind){ const m=gfLeverMetric(kind); return m?swRateBaseline(m.name):null; }
+  function gfActual(kind,fyq){ try{ const m=gfLeverMetric(kind); if(!m) return null;
+      const r=mxRangeFor('q',String(fyq).replace('FY','')); if(!r||r.future||!r.keys||!r.keys.length) return null;
+      const a=cgActual(m,r); if(a==null||isNaN(Number(a))) return null;
+      const out={value:Number(a),partial:!!r.partial};
+      if(kind==='sales' && r.partial){ const sh=cgShare(r); if(sh>0 && sh<1) out.pace=Math.round(Number(a)/sh); }
+      return out; }catch(e){ return null; } }
+  function gfHerdActual(fyq){ try{ const m=mxByName('Active Herd Members'); if(!m) return null;
+      const r=mxRangeFor('q',String(fyq).replace('FY','')); if(!r||r.future||!r.keys||!r.keys.length) return null;
+      const v=cgLatestAt(m,r.end); return (v==null||isNaN(Number(v)))?null:{value:Number(v),partial:!!r.partial}; }catch(e){ return null; } }
+  function gfTrack(kind,fyq,base,target){ const laneId='swl-'+kind; const r2=n=>Math.round(n*100)/100;
+    const out={target:target,base:null,baseQ:null,cum:0,track:null,actual:gfActual(kind,fyq)};
+    if(!base || !(fyq>base.fyq)) return out;
+    const cum=swCards.filter(c=>c.data.laneId===laneId && c.data.q>base.fyq && c.data.q<=fyq).reduce((a,c)=>a+(Number(c.data.impact)||0),0);
+    out.base=base.value; out.baseQ=base.fyq; out.cum=r2(cum);
+    out.track = kind==='sales' ? Math.round(base.value+cum) : Math.max(0,r2(base.value-cum));
+    out.ok = kind==='sales' ? out.track>=target : out.track<=target;
+    return out; }
+  function gfFmt(kind,v){ return kind==='sales' ? Math.round(v).toLocaleString() : (Math.round(v*100)/100)+'%'; }
+  /* the per-quarter breakdown inside an opened lever: target → trending → priorities → on track → gap */
+  function gfLeverBreakdown(k,r){ const t=r.t[k]; const f=v=>gfFmt(k,v);
+    const line=(a,b,cls)=>'<div class="gf-bl '+(cls||'')+'"><span>'+a+'</span><b>'+b+'</b></div>';
+    let h=line('Target',f(t.target),'tgt'), cls='';
+    if(t.track==null){ h+='<div class="gf-bl-note">No finished quarter on the scorecard to trend from yet.</div>'; }
+    else {
+      h+=line('Trending <i>('+esc(String(t.baseQ).replace('FY',''))+' actual)</i>',f(t.base));
+      h+=line('Priorities', t.cum ? (k==='sales' ? '+'+Number(t.cum).toLocaleString() : '−'+t.cum+' pts') : 'none yet');
+      h+=line('On track for',f(t.track),'tot');
+      if(t.ok){ cls='ok'; h+='<div class="gf-bl-gap">✓ On track to hit target</div>'; }
+      else { cls='short'; const gap = k==='sales' ? (Math.round(t.target-t.track).toLocaleString()+' more sales to find') : ((Math.round((t.track-t.target)*100)/100)+' pts still to find');
+        h+='<div class="gf-bl-gap">'+gap+(t.cum?'':' — nothing planned, so it stays where it is')+'</div>'; }
+    }
+    if(t.actual) h+=line(t.actual.partial?'Actual so far':'Actual',f(t.actual.value)+(t.actual.pace!=null?' <i>(pacing '+t.actual.pace.toLocaleString()+')</i>':''),'act');
+    return '<div class="sw-sum gf-bd '+cls+'">'+h+'</div>'; }
   function gfSetYear(y){ gfYear=String(y); renderSwimlanes(); }
   function gfToggleLever(k){ gfOpenLever[k]=!gfOpenLever[k]; renderSwimlanes(); }
   /* Strategy screen: one year of the funnel at a time; each lever row drops open, inside the
@@ -6560,29 +6613,39 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     if(!gfYear || years.indexOf(gfYear)<0){ const cy=String(new Date().getFullYear()); gfYear=years.indexOf(cy)>=0?cy:years[0]; }
     const yi=years.indexOf(gfYear); const R=all.filter(r=>r.fyq.slice(2,6)===gfYear);
     const nf=n=>Number(n).toLocaleString(); const now=herdNow(); const lbl=q=>esc(String(q).replace('FY',''));
-    const canT=k=>{ const m=gfTargetMetric(k); return !!(edit && m && canEditMetric(m)); };
+    const canEd=k=>{ const m=gfTargetMetric(k); return !!(edit && m && canEditMetric(m)); };
+    const canAny=['sales','breakage','churn'].some(canEd); if(!canAny) gfEditTargets=false;
+    const canT=k=>gfEditTargets && canEd(k);   // targets are locked unless "Edit targets" is on
+    const under=(k,r)=>{ const t=r.t[k]; let s='';
+      if(t.track!=null) s+='<div class="gf-trk '+(t.ok?'ok':'short')+'" title="Last full quarter’s actual, plus the priorities planned so far">On track: <b>'+gfFmt(k,t.track)+'</b></div>';
+      if(t.actual) s+='<div class="gf-act">'+(t.actual.partial?'So far':'Actual')+': <b>'+gfFmt(k,t.actual.value)+'</b>'+(t.actual.pace!=null?' · pacing '+t.actual.pace.toLocaleString():'')+'</div>';
+      return s; };
     const tIn=(k,r,v,cls)=>'<input type="number" step="any" class="gf-in '+(cls||'')+'" value="'+esc(String(v))+'" title="Set this quarter’s target" onchange="gfSetTarget(\''+k+'\',\''+r.fyq+'\',this.value)">';
     const row=(label,fn,cls)=>'<tr><th>'+label+'</th>'+R.map(r=>'<td class="'+(cls||'')+'">'+fn(r)+'</td>').join('')+'</tr>';
     const lever=(k,text)=>{ const n=swCards.filter(c=>c.data.laneId===('swl-'+k) && c.data.q.slice(2,6)===gfYear).length;
       return '<span class="gf-link" onclick="gfToggleLever(\''+k+'\')">'+(gfOpenLever[k]?'▾':'▸')+' '+text+'</span> <span class="sw-count">'+n+'</span>'; };
     const drawer=k=>{ if(!gfOpenLever[k]) return ''; const laneId='swl-'+k;
-      const base=swRateBaseline(k==='sales'?((gfTargetMetric('sales')||{}).name||'Sales'):(k==='breakage'?'Breakage %':'Churn %'));
-      const note = k==='sales' ? ('What we’ll do differently to sell more'+(base?'<br><span class="gf-pct">baseline (last full quarter): '+Math.round(base.value).toLocaleString()+'</span>':''))
-        : ('What we’ll do differently to cut '+k+(base?'<br><span class="gf-pct">baseline (last full quarter): '+(Math.round(base.value*100)/100)+'%</span>':''));
+      const base=gfBase(k);
+      const note = (k==='sales' ? 'What we’ll do differently to sell more' : 'What we’ll do differently to cut '+k)
+        +(base?'<br><span class="gf-pct">Change nothing and we trend at '+gfFmt(k,base.value)+' — what '+esc(base.fyq.replace('FY',''))+' actually did. Each priority moves it by its number.</span>':'');
       return '<tr class="gf-drawer"><th>'+note+'</th>'+R.map(r=>{ const cards=swCards.filter(c=>c.data.laneId===laneId && c.data.q===r.fyq).sort((a,b)=>((a.data.ord||0)-(b.data.ord||0)));
-        return '<td class="gf-drop" data-lane="'+laneId+'" data-q="'+r.fyq+'">'+swLeverSummary(k,r.fyq,base)+cards.map(c=>swCardHtml(c,edit)).join('')
+        return '<td class="gf-drop" data-lane="'+laneId+'" data-q="'+r.fyq+'">'+gfLeverBreakdown(k,r)+cards.map(c=>swCardHtml(c,edit)).join('')
           +(edit?'<button class="swim-add gf-add" onclick="openSwCard(\''+laneId+'\',\''+r.fyq+'\')">＋ add priority</button>':(cards.length?'':'<span class="sw-empty">—</span>'))+'</td>'; }).join('')+'</tr>'; };
     let h='<div class="gf-panel"><div class="gf-top"><div><div class="gf-hd">🎯 3-Year Growth Funnel</div>'
-      +'<div class="gf-sub">Toward the BHAG — 50% of Atlantic homes (~515,000). Click a lever to open the priorities behind it.'+(edit?' Targets typed here save to the scorecard metric for that quarter.':'')+'</div></div>'
-      +'<div class="gf-yearnav"><button class="btn ghost sm" '+(yi<=0?'disabled':'')+' onclick="gfSetYear(\''+(years[yi-1]||gfYear)+'\')">‹</button><span class="gf-year">'+esc(gfYear)+'</span><button class="btn ghost sm" '+(yi>=years.length-1?'disabled':'')+' onclick="gfSetYear(\''+(years[yi+1]||gfYear)+'\')">›</button></div></div>';
-    if(now!=null) h+='<div class="gf-live">Herd today: <b>'+nf(now)+'</b> · '+lbl(all[0].fyq)+' ending target <b>'+nf(all[0].ending)+'</b></div>';
+      +'<div class="gf-sub">Toward the BHAG — 50% of Atlantic homes (~515,000). The big numbers are the targets we’ve set. Under each: where we’re on track to land, and the actual once the quarter is underway. Click a lever to see the plan behind it.</div></div>'
+      +'<div class="gf-yearnav">'+(canAny?'<button class="btn '+(gfEditTargets?'':'ghost ')+'sm" style="margin-right:10px" onclick="gfToggleEdit()">'+(gfEditTargets?'✓ Done editing':'✎ Edit targets')+'</button>':'')+'<button class="btn ghost sm" '+(yi<=0?'disabled':'')+' onclick="gfSetYear(\''+(years[yi-1]||gfYear)+'\')">‹</button><span class="gf-year">'+esc(gfYear)+'</span><button class="btn ghost sm" '+(yi>=years.length-1?'disabled':'')+' onclick="gfSetYear(\''+(years[yi+1]||gfYear)+'\')">›</button></div></div>';
+    if(now!=null) h+='<div class="gf-live">Herd today: <b>'+nf(now)+'</b> · '+lbl(all[0].fyq)+' ending target <b>'+nf(all[0].ending)+'</b>'+(all[0].hasTrack?' · on track for <b>'+nf(all[0].trackEnd)+'</b>':'')+'</div>';
+    if(gfEditTargets) h+='<div class="gf-editnote">Editing targets — each change saves to that quarter on the scorecard metric. Click “Done editing” to lock them again.</div>';
     if(edit) h+='<div class="gf-movebar"><span>Drop on a quarter to move it to another year:</span>'+all.filter(r=>r.fyq.slice(2,6)!==gfYear).map(r=>'<span class="gf-drop gf-chipdrop" data-q="'+r.fyq+'">'+lbl(r.fyq)+'</span>').join('')+'</div>';
     h+='<div class="gf-scroll"><table class="gf-tbl yr"><thead><tr><th></th>'+R.map(r=>'<th>'+lbl(r.fyq)+'</th>').join('')+'</tr></thead><tbody>'
       + row('Starting', r=>nf(r.start))
-      + row(lever('sales','+ Internet sales'), r=>canT('sales')?tIn('sales',r,r.sales):nf(r.sales),'pos') + drawer('sales')
-      + row(lever('breakage','− Breakage'), r=>nf(r.breakage)+' <span class="gf-pct">at</span> '+(canT('breakage')?tIn('breakage',r,r.br,'sm')+'<span class="gf-pct">%</span>':'<span class="gf-pct">'+r.br+'%</span>'),'neg') + drawer('breakage')
-      + row(lever('churn','− Churn'), r=>nf(r.churn)+' <span class="gf-pct">at</span> '+(canT('churn')?tIn('churn',r,r.ch,'sm')+'<span class="gf-pct">%</span>':'<span class="gf-pct">'+r.ch+'%</span>'),'neg') + drawer('churn')
-      + row('= Ending customers', r=>'<b>'+nf(r.ending)+'</b>'+(r.herdTarget!=null&&Math.abs(r.herdTarget-r.ending)>1?'<br><span class="gf-goal">herd goal '+nf(r.herdTarget)+'</span>':''),'end')
+      + row(lever('sales','+ Internet sales'), r=>(canT('sales')?tIn('sales',r,r.sales):'<span class="gf-tgt">'+nf(r.sales)+'</span>')+under('sales',r),'pos') + drawer('sales')
+      + row(lever('breakage','− Breakage'), r=>(canT('breakage')?tIn('breakage',r,r.br,'sm')+'<span class="gf-pct">%</span>':'<span class="gf-tgt">'+r.br+'%</span>')+' <span class="gf-pct">≈ '+nf(r.breakage)+'</span>'+under('breakage',r),'neg') + drawer('breakage')
+      + row(lever('churn','− Churn'), r=>(canT('churn')?tIn('churn',r,r.ch,'sm')+'<span class="gf-pct">%</span>':'<span class="gf-tgt">'+r.ch+'%</span>')+' <span class="gf-pct">≈ '+nf(r.churn)+'</span>'+under('churn',r),'neg') + drawer('churn')
+      + row('= Ending customers', r=>'<span class="gf-tgt">'+nf(r.ending)+'</span>'
+          +(r.hasTrack?'<div class="gf-trk '+(r.trackEnd>=r.ending?'ok':'short')+'" title="Ending customers if sales, breakage and churn land where they’re on track to">On track: <b>'+nf(r.trackEnd)+'</b>'+(r.trackEnd<r.ending?' <span class="gf-pct">('+nf(r.ending-r.trackEnd)+' short)</span>':'')+'</div>':'')
+          +(r.herdActual?'<div class="gf-act">'+(r.herdActual.partial?'Now':'Actual')+': <b>'+nf(r.herdActual.value)+'</b></div>':'')
+          +(r.herdTarget!=null&&Math.abs(r.herdTarget-r.ending)>1?'<div class="gf-goal">herd goal '+nf(r.herdTarget)+'</div>':''),'end')
       +'</tbody></table></div></div>';
     wrap.innerHTML=h;
     if(edit) enableStrategyDrag();
@@ -6614,15 +6677,21 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     { const ex=mxQExplicit(sales,fyq); if(ex!=null) return ex; const ex2=mxQExplicit(mxByName('Marketing Sales Numbers'),fyq); if(ex2!=null) return ex2; }
     if(sales){ const kids=(metricsStore||[]).filter(x=>x&&x.parent===sales.id); if(kids.length){ let s=0,any=false; kids.forEach(k=>{ const t=mxQTarget(k,fyq); if(t!=null){ s+=t; any=true; } }); if(any) return s; } const st=mxQTarget(sales,fyq); if(st!=null) return st; }
     const msn=mxQTarget(mxByName('Marketing Sales Numbers'),fyq); if(msn!=null) return msn; return null; }
-  function gfRows(){ const now=herdNow(); const out=[]; let prev=null;
+  function gfRows(){ const now=herdNow(); const out=[]; let prev=null, tPrev=null;
+    const bases={sales:gfBase('sales'),breakage:gfBase('breakage'),churn:gfBase('churn')};
     GROWTH_PLAN.forEach((base,i)=>{ const fyq=base.q;
       let sales=gfSalesTarget(fyq); let br=mxQTarget(mxByName('Breakage %'),fyq); let ch=mxQTarget(mxByName('Churn %'),fyq);
       const live=(sales!=null)||(br!=null)||(ch!=null);
       if(sales==null) sales=base.sales; if(br==null) br=10; if(ch==null) ch=3;
       const start=(i===0)?(now!=null?now:base.start):prev;
       const breakage=Math.round(sales*br/100); const churn=Math.round(start*ch/100); const ending=Math.round(start+sales-breakage-churn);
-      out.push({fyq,start,sales,br,ch,breakage,churn,ending,herdTarget:mxQTarget(mxByName('Active Herd Members'),fyq),live});
-      prev=ending; });
+      /* the same funnel, run on where each lever is on track to land instead of its target */
+      const t={sales:gfTrack('sales',fyq,bases.sales,sales),breakage:gfTrack('breakage',fyq,bases.breakage,br),churn:gfTrack('churn',fyq,bases.churn,ch)};
+      const hasTrack=t.sales.track!=null||t.breakage.track!=null||t.churn.track!=null;
+      const ts=t.sales.track!=null?t.sales.track:sales, tb=t.breakage.track!=null?t.breakage.track:br, tc=t.churn.track!=null?t.churn.track:ch;
+      const tStart=(i===0)?start:tPrev; const trackEnd=Math.round(tStart+ts-ts*tb/100-tStart*tc/100);
+      out.push({fyq,start,sales,br,ch,breakage,churn,ending,herdTarget:mxQTarget(mxByName('Active Herd Members'),fyq),live,t,hasTrack,trackEnd,herdActual:gfHerdActual(fyq)});
+      prev=ending; tPrev=trackEnd; });
     return out; }
   function growthFunnelHtml(){
     if(!metricsLoaded){ try{ loadMetricsLocal(); }catch(e){} if(USE_DB){ try{ dbLoadMetrics().then(()=>{ if(screen==='swim') renderSwimlanes(); }); }catch(e){} } }
