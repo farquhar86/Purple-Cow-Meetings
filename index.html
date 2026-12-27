@@ -1150,6 +1150,7 @@
   .gf-bl.act{border-top:1px dashed var(--line);margin-top:4px;padding-top:4px;color:var(--heading);}
   .gf-bl-gap{font-weight:800;margin-top:3px;}
   .gf-bl-note{opacity:.8;margin:2px 0;}
+  .gf-rowsub{font-size:.7rem;font-weight:400;color:var(--muted);line-height:1.25;margin-top:2px;}
   .gf-drawer .swim-card[draggable=true]{cursor:grab;}
   .gf-chart{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--muted);}
   .gf-chart-hd{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:.8rem;margin-bottom:2px;}
@@ -6615,10 +6616,10 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     let h=line('Target',f(t.target),'tgt'), cls='';
     if(t.track==null){ h+='<div class="gf-bl-note">No finished quarter on the scorecard to trend from yet.</div>'; }
     else {
-      h+=line('Trending <i>('+esc(String(t.baseQ).replace('FY',''))+' actual)</i>',f(t.base));
+      h+=line('Last quarter <i>('+esc(String(t.baseQ).replace('FY',''))+' actual)</i>',f(t.base));
       h+=line('Priorities', t.cum ? (k==='sales' ? '+'+Number(t.cum).toLocaleString() : '−'+t.cum+' pts') : 'none yet');
-      h+=line('Forecast',f(t.track),'tot');
-      if(t.ok){ cls='ok'; h+='<div class="gf-bl-gap">✓ Forecast hits the target</div>'; }
+      h+=line('Trend with priorities',f(t.track),'tot');
+      if(t.ok){ cls='ok'; h+='<div class="gf-bl-gap">✓ Trending to hit the target</div>'; }
       else { cls='short'; const gap = k==='sales' ? (Math.round(t.target-t.track).toLocaleString()+' more sales to find') : ((Math.round((t.track-t.target)*100)/100)+' pts still to find');
         h+='<div class="gf-bl-gap">'+gap+(t.cum?'':' — nothing planned, so it stays where it is')+'</div>'; }
     }
@@ -6655,7 +6656,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       svg+='<text x="'+x(i)+'" y="'+(H-12)+'" text-anchor="middle" class="gf-axis'+(p.q===cur?' cur':'')+'">'+esc(p.q.replace('-',' '))+'</text>';
       if(p.target!=null) svg+='<rect x="'+(x(i)-3.5)+'" y="'+(y(p.target)-3.5)+'" width="7" height="7" transform="rotate(45 '+x(i)+' '+y(p.target)+')" class="gf-pt-t"><title>'+esc(p.q)+' target '+f(p.target)+'</title></rect>';
       if(p.forecast!=null && i>lastDone){ const up=(p.target==null||p.forecast>=p.target);
-        svg+='<circle cx="'+x(i)+'" cy="'+y(p.forecast)+'" r="4" class="gf-pt-f"><title>'+esc(p.q)+' forecast '+f(p.forecast)+'</title></circle>'
+        svg+='<circle cx="'+x(i)+'" cy="'+y(p.forecast)+'" r="4" class="gf-pt-f"><title>'+esc(p.q)+' trending '+f(p.forecast)+'</title></circle>'
             +'<text x="'+x(i)+'" y="'+(y(p.forecast)+(up?-9:16))+'" text-anchor="middle" class="gf-val f">'+f(p.forecast)+'</text>'; }
       if(p.actual!=null){ const ok=(p.target!=null)?good(p.actual,p.target):null; const up=(p.target==null||p.actual>=p.target);
         svg+='<circle cx="'+x(i)+'" cy="'+y(p.actual)+'" r="5" class="gf-pt-a '+(ok===null?'':(ok?'ok':'miss'))+(p.partial?' part':'')+'"><title>'+esc(p.q)+(p.partial?' so far / pacing ':' actual ')+f(p.actual)+(p.target!=null?' · target '+f(p.target):'')+'</title></circle>'
@@ -6669,7 +6670,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       if(prev){ const better = kind==='sales' ? p.actual>prev.actual : p.actual<prev.actual; const same=p.actual===prev.actual;
         read+=' · '+(same?'flat':'<span class="'+(better?'ok':'miss')+'">'+(better?'improving':'getting worse')+'</span>')+' vs '+esc(prev.q)+' ('+f(prev.actual)+')'; } }
     return '<div class="gf-chart"><div class="gf-chart-hd"><span class="gf-chart-read">'+read+'</span>'
-      +'<span class="gf-legend"><i class="lg-a"></i>Actual <i class="lg-t"></i>Target <i class="lg-f"></i>Forecast</span></div>'+svg+'</div>';
+      +'<span class="gf-legend"><i class="lg-a"></i>Actual <i class="lg-t"></i>Target <i class="lg-f"></i>Trend</span></div>'+svg+'</div>';
   }catch(e){ return ''; } }
   function gfSetYear(y){ gfYear=String(y); renderSwimlanes(); }
   function gfToggleLever(k){ gfOpenLever[k]=!gfOpenLever[k]; renderSwimlanes(); }
@@ -6688,7 +6689,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     const canAny=['sales','breakage','churn'].some(canEd); if(!canAny) gfEditTargets=false;
     const canT=k=>gfEditTargets && canEd(k);   // targets are locked unless "Edit targets" is on
     const under=(k,r)=>{ const t=r.t[k]; let s='';
-      if(t.track!=null) s+='<div class="gf-trk '+(t.ok?'ok':'short')+'" title="Last full quarter’s actual, plus the priorities planned so far">Forecast: <b>'+gfFmt(k,t.track)+'</b></div>';
+      if(t.track!=null) s+='<div class="gf-trk '+(t.ok?'ok':'short')+'" title="Last full quarter’s actual, plus the priorities planned so far">Trending: <b>'+gfFmt(k,t.track)+'</b></div>';
       if(t.actual) s+='<div class="gf-act">'+(t.actual.partial?'So far':'Actual')+': <b>'+gfFmt(k,t.actual.value)+'</b>'+(t.actual.pace!=null?' · pacing '+t.actual.pace.toLocaleString():'')+'</div>';
       return s; };
     const tIn=(k,r,v,cls)=>'<input type="number" step="any" class="gf-in '+(cls||'')+'" value="'+esc(String(v))+'" title="Set this quarter’s target" onchange="gfSetTarget(\''+k+'\',\''+r.fyq+'\',this.value)">';
@@ -6705,18 +6706,18 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
           +swCards.filter(c=>c.data.q===r.fyq && c.data.laneId!==laneId && swLeverKind(c.data.laneId) && swImpactFor(c,k)!=null).map(c=>swLinkedHtml(c,k,edit)).join('')
           +(edit?'<button class="swim-add gf-add" onclick="openSwCard(\''+laneId+'\',\''+r.fyq+'\')">＋ add priority</button>':(cards.length?'':'<span class="sw-empty">—</span>'))+'</td>'; }).join('')+'</tr>'; };
     let h='<div class="gf-panel"><div class="gf-top"><div><div class="gf-hd">🎯 3-Year Growth Funnel</div>'
-      +'<div class="gf-sub">Toward the BHAG — 50% of Atlantic homes (~515,000). The big numbers are the targets we’ve set. Under each: the forecast — where we’ll land on the current trend plus planned priorities — and the actual once the quarter is underway. Click a lever to see the plan behind it.</div></div>'
+      +'<div class="gf-sub">Toward the BHAG — 50% of Atlantic homes (~515,000). The big numbers are the targets we’ve set. Under each: where we’re trending — last quarter’s actual plus the priorities planned — and the actual once the quarter is underway. Click a lever to see the plan behind it.</div></div>'
       +'<div class="gf-yearnav">'+(canAny?'<button class="btn '+(gfEditTargets?'':'ghost ')+'sm" style="margin-right:10px" onclick="gfToggleEdit()">'+(gfEditTargets?'✓ Done editing':'✎ Edit targets')+'</button>':'')+'<button class="btn ghost sm" '+(yi<=0?'disabled':'')+' onclick="gfSetYear(\''+(years[yi-1]||gfYear)+'\')">‹</button><span class="gf-year">'+esc(gfYear)+'</span><button class="btn ghost sm" '+(yi>=years.length-1?'disabled':'')+' onclick="gfSetYear(\''+(years[yi+1]||gfYear)+'\')">›</button></div></div>';
-    if(now!=null) h+='<div class="gf-live">Herd today: <b>'+nf(now)+'</b> · '+lbl(all[0].fyq)+' ending target <b>'+nf(all[0].ending)+'</b>'+(all[0].hasTrack?' · forecast <b>'+nf(all[0].trackEnd)+'</b>':'')+'</div>';
+    if(now!=null) h+='<div class="gf-live">Herd today: <b>'+nf(now)+'</b> · '+lbl(all[0].fyq)+' ending target <b>'+nf(all[0].ending)+'</b>'+(all[0].hasTrack?' · trending to <b>'+nf(all[0].trackEnd)+'</b>':'')+'</div>';
     if(gfEditTargets) h+='<div class="gf-editnote">Editing targets — each change saves to that quarter on the scorecard metric. Click “Done editing” to lock them again.</div>';
     if(edit) h+='<div class="gf-movebar"><span>Drop on a quarter to move it to another year:</span>'+all.filter(r=>r.fyq.slice(2,6)!==gfYear).map(r=>'<span class="gf-drop gf-chipdrop" data-q="'+r.fyq+'">'+lbl(r.fyq)+'</span>').join('')+'</div>';
     h+='<div class="gf-scroll"><table class="gf-tbl yr"><thead><tr><th></th>'+R.map(r=>'<th>'+lbl(r.fyq)+'</th>').join('')+'</tr></thead><tbody>'
-      + row('Starting', r=>nf(r.start))
+      + row('Starting customers<div class="gf-rowsub">Active Herd Members on the scorecard at the start of the quarter</div>', r=>nf(r.start)+'<div class="gf-rowsub">'+(r.startSrc==='actual'?'actual':r.startSrc==='today'?'herd today':r.startSrc==='target'?'if prior quarter hits target':'plan default')+'</div>')
       + row(lever('sales','+ Internet sales'), r=>(canT('sales')?tIn('sales',r,r.sales):'<span class="gf-tgt">'+nf(r.sales)+'</span>')+under('sales',r),'pos') + drawer('sales')
       + row(lever('breakage','− Breakage'), r=>(canT('breakage')?tIn('breakage',r,r.br,'sm')+'<span class="gf-pct">%</span>':'<span class="gf-tgt">'+r.br+'%</span>')+' <span class="gf-pct">≈ '+nf(r.breakage)+'</span>'+under('breakage',r),'neg') + drawer('breakage')
       + row(lever('churn','− Churn'), r=>(canT('churn')?tIn('churn',r,r.ch,'sm')+'<span class="gf-pct">%</span>':'<span class="gf-tgt">'+r.ch+'%</span>')+' <span class="gf-pct">≈ '+nf(r.churn)+'</span>'+under('churn',r),'neg') + drawer('churn')
       + row('= Ending customers', r=>'<span class="gf-tgt">'+nf(r.ending)+'</span>'
-          +(r.hasTrack?'<div class="gf-trk '+(r.trackEnd>=r.ending?'ok':'short')+'" title="Ending customers if sales, breakage and churn land at their forecasts">Forecast: <b>'+nf(r.trackEnd)+'</b>'+(r.trackEnd<r.ending?' <span class="gf-pct">('+nf(r.ending-r.trackEnd)+' short)</span>':'')+'</div>':'')
+          +(r.hasTrack?'<div class="gf-trk '+(r.trackEnd>=r.ending?'ok':'short')+'" title="Ending customers if sales, breakage and churn land where they’re trending">Trending: <b>'+nf(r.trackEnd)+'</b>'+(r.trackEnd<r.ending?' <span class="gf-pct">('+nf(r.ending-r.trackEnd)+' short)</span>':'')+'</div>':'')
           +(r.herdActual?'<div class="gf-act">'+(r.herdActual.partial?'Now':'Actual')+': <b>'+nf(r.herdActual.value)+'</b></div>':'')
           +(r.herdTarget!=null&&Math.abs(r.herdTarget-r.ending)>1?'<div class="gf-goal">herd goal '+nf(r.herdTarget)+'</div>':''),'end')
       +'</tbody></table></div></div>';
@@ -6756,14 +6757,19 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       let sales=gfSalesTarget(fyq); let br=mxQTarget(mxByName('Breakage %'),fyq); let ch=mxQTarget(mxByName('Churn %'),fyq);
       const live=(sales!=null)||(br!=null)||(ch!=null);
       if(sales==null) sales=base.sales; if(br==null) br=10; if(ch==null) ch=3;
-      const start=(i===0)?(now!=null?now:base.start):prev;
+      /* Starting = Active Herd Members at the start of the quarter. A quarter that has begun uses the
+         real reading from just before its first week; the next one up uses today's herd; later
+         quarters assume the quarter before lands on its target. */
+      let start=(i===0)?(now!=null?now:base.start):prev, startSrc=(i===0)?(now!=null?'today':'plan'):'target', actualStart=false;
+      try{ const hm=mxByName('Active Herd Members'); const rg=mxRangeFor('q',fyq.replace('FY',''));
+        if(hm && rg && !rg.future && rg.keys && rg.keys.length){ const b=metricBaseline(hm,fyq.replace('FY','')); if(b!=null && !isNaN(Number(b))){ start=Number(b); startSrc='actual'; actualStart=true; } } }catch(e){}
       const breakage=Math.round(sales*br/100); const churn=Math.round(start*ch/100); const ending=Math.round(start+sales-breakage-churn);
       /* the same funnel, run on where each lever is on track to land instead of its target */
       const t={sales:gfTrack('sales',fyq,bases.sales,sales),breakage:gfTrack('breakage',fyq,bases.breakage,br),churn:gfTrack('churn',fyq,bases.churn,ch)};
       const hasTrack=t.sales.track!=null||t.breakage.track!=null||t.churn.track!=null;
       const ts=t.sales.track!=null?t.sales.track:sales, tb=t.breakage.track!=null?t.breakage.track:br, tc=t.churn.track!=null?t.churn.track:ch;
-      const tStart=(i===0)?start:tPrev; const trackEnd=Math.round(tStart+ts-ts*tb/100-tStart*tc/100);
-      out.push({fyq,start,sales,br,ch,breakage,churn,ending,herdTarget:mxQTarget(mxByName('Active Herd Members'),fyq),live,t,hasTrack,trackEnd,herdActual:gfHerdActual(fyq)});
+      const tStart=(i===0||actualStart)?start:tPrev; const trackEnd=Math.round(tStart+ts-ts*tb/100-tStart*tc/100);
+      out.push({fyq,start,sales,br,ch,breakage,churn,ending,herdTarget:mxQTarget(mxByName('Active Herd Members'),fyq),live,startSrc,t,hasTrack,trackEnd,herdActual:gfHerdActual(fyq)});
       prev=ending; tPrev=trackEnd; });
     return out; }
   function growthFunnelHtml(){
