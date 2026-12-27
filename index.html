@@ -1156,6 +1156,9 @@
   .sw-plink{font-size:.72rem;font-weight:800;color:var(--purple);margin-top:5px;cursor:pointer;}
   .sw-plink:hover{text-decoration:underline;} .sw-plink.mk{font-weight:700;opacity:.85;} .sw-plink.off{color:var(--muted);font-weight:500;cursor:default;text-decoration:none;}
   .badge.b-company{background:var(--purple);color:#fff;}
+  .gf-biz{display:inline-flex;border:2px solid var(--ink);border-radius:999px;overflow:hidden;margin-bottom:12px;box-shadow:var(--hard);}
+  .gf-biz button{border:none;background:var(--card);color:var(--heading);font-family:inherit;font-weight:800;font-size:.9rem;padding:7px 18px;cursor:pointer;}
+  .gf-biz button.on{background:var(--purple);color:#fff;}
   .gf-rowsub{font-size:.7rem;font-weight:400;color:var(--muted);line-height:1.25;margin-top:2px;}
   .gf-drawer .swim-card[draggable=true]{cursor:grab;}
   .gf-chart{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--muted);}
@@ -1211,7 +1214,16 @@
   .sw-sum.ok{color:#1c7a4e;border-color:#1c7a4e;background:#e3f5ec;}
   .sw-sum.short{color:#c9302c;border-color:#e9b8b5;background:#fbe6e5;}
   .sw-impact{margin-top:5px;font-size:.7rem;font-weight:800;color:var(--heading);background:rgba(255,255,255,.65);border-radius:999px;padding:1px 8px;display:inline-block;}
-  .sw-impact.none{font-weight:600;color:var(--muted);font-style:italic;}
+  .sw-impact.none{font-weight:600;color:#6b6480;font-style:italic;}
+  /* priority cards are always light pastel, so their text must stay dark in night mode too */
+  .swim-card .sw-impact{color:#2a2140;} .swim-card .sw-impact.none{color:#6b6480;}
+  .swim-card .sw-tag,.swim-card .sw-plink{color:#5b1a8f;} .swim-card .sw-plink.off{color:#6b6480;}
+  [data-theme="dark"] .sw-sum.ok{background:rgba(46,160,105,.16);border-color:#2f7d58;color:#7fd6a8;}
+  [data-theme="dark"] .sw-sum.short{background:rgba(220,80,70,.15);border-color:#8a3f3a;color:#f2a09a;}
+  [data-theme="dark"] .gf-trk.ok,[data-theme="dark"] .gf-chart .ok,[data-theme="dark"] .gf-tbl td.pos{color:#5fcf97;}
+  [data-theme="dark"] .gf-trk.short,[data-theme="dark"] .gf-chart .miss,[data-theme="dark"] .gf-tbl td.neg{color:#f0837c;}
+  [data-theme="dark"] .gf-val.f{fill:#f0a94a;}
+  [data-theme="dark"] .gf-editnote{background:rgba(224,185,58,.14);color:#f0d68a;border-color:#8a7326;}
   .sw-qcol .swim-add{width:100%;margin-top:4px;border:1px dashed var(--line);background:none;border-radius:8px;padding:5px;color:var(--muted);cursor:pointer;font-size:.8rem;}
   .sw-qcol .swim-add:hover{border-color:var(--purple);color:var(--purple);}
   .disney-prompt{background:var(--lilac);border:1.5px solid var(--purple);border-radius:12px;padding:14px 16px;margin-bottom:14px;}
@@ -6587,20 +6599,29 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
   function mxQTarget(m,fyq){ if(!m) return null; const qk=String(fyq).replace('FY',''); const qg=m.quarterGoals||{}; let v=qg[qk]; if(v===undefined||v===null||v==='') v=m.goal; return (v===''||v==null||isNaN(Number(v)))?null:Number(v); }
   function mxQExplicit(m,fyq){ if(!m) return null; const v=(m.quarterGoals||{})[String(fyq).replace('FY','')]; return (v===undefined||v===null||v===''||isNaN(Number(v)))?null:Number(v); }
   /* the metric a lever's quarter target is read from and written to */
-  function gfTargetMetric(kind){ return kind==='sales' ? (mxByName('Sales')||mxByName('Marketing Sales Numbers')) : mxByName(kind==='breakage'?'Breakage %':'Churn %'); }
+  /* two funnels on one screen: Internet (sales / breakage / churn) and Mobile (msales / mbreakage / mchurn).
+     gfRole() strips the business so shared logic only asks "is this a sales lever or a rate lever?" */
+  let gfBiz='internet';
+  const GF_BIZ={ internet:{label:'Internet',kinds:['sales','breakage','churn'],subs:'Active Herd Members',unit:'customers',startKey:'planStart',brDef:10,chDef:3},
+                 mobile:{label:'Mobile',kinds:['msales','mbreakage','mchurn'],subs:'Mobile Lines',unit:'lines',startKey:'planStartMobile',brDef:5,chDef:6.5} };
+  const GF_MOBILE_METRIC={msales:'Mobile Sales',mbreakage:'Mobile Breakage %',mchurn:'Mobile Churn %'};
+  function gfRole(k){ k=String(k||''); return k.charAt(0)==='m' ? k.slice(1) : k; }
+  function gfIsMobile(k){ return String(k||'').charAt(0)==='m'; }
+  function gfSetBiz(b){ gfBiz=(b==='mobile')?'mobile':'internet'; gfEditTargets=false; gfSaveView(); renderSwimlanes(); }
+  function gfTargetMetric(kind){ if(gfIsMobile(kind)) return mxByName(GF_MOBILE_METRIC[kind]); return kind==='sales' ? (mxByName('Sales')||mxByName('Marketing Sales Numbers')) : mxByName(kind==='breakage'?'Breakage %':'Churn %'); }
   function gfSetTarget(kind,fyq,val){ const m=gfTargetMetric(kind); if(!m){ showToast('Couldn’t find that metric on the scorecard'); return; }
     if(!canEditSwim() || !canEditMetric(m)){ showToast('You can’t change that metric’s targets'); renderSwimlanes(); return; }
     const qk=String(fyq).replace('FY',''); const v=String(val==null?'':val).trim(); m.quarterGoals=m.quarterGoals||{};
     if(v===''||isNaN(Number(v))) delete m.quarterGoals[qk]; else m.quarterGoals[qk]=Number(v);
     saveMetricsLocal(); dbUpsertMetric(m); showToast('Target saved to '+m.name+' · '+qk); renderSwimlanes(); }
   const SW_TAGS=['Product Development','Marketing','Sales','Training','Tech','Process','Customer Experience','Pricing'];
-  let gfYear=null, gfOpenLever={}, gfEditTargets=false;
-  try{ const v=JSON.parse(localStorage.getItem(KEY+'_gfview')||'{}'); if(v.year) gfYear=String(v.year); if(v.open) gfOpenLever=v.open; }catch(e){}
-  function gfSaveView(){ try{ localStorage.setItem(KEY+'_gfview',JSON.stringify({year:gfYear,open:gfOpenLever})); }catch(e){} }
+  let gfYear=null, gfOpenLever={}, gfEditTargets=false, gfBizInit='internet';
+  try{ const v=JSON.parse(localStorage.getItem(KEY+'_gfview')||'{}'); if(v.year) gfYear=String(v.year); if(v.open) gfOpenLever=v.open; if(v.biz==='mobile') gfBizInit='mobile'; }catch(e){}
+  function gfSaveView(){ try{ localStorage.setItem(KEY+'_gfview',JSON.stringify({year:gfYear,open:gfOpenLever,biz:gfBiz})); }catch(e){} }
   /* ---- Strategy priority <-> real priority in that quarter ----
      A lever priority becomes a "Company priority" in the Priorities section of its quarter; the
      card keeps the link (prioId) so each side can open the other. */
-  const GF_LEVER_NAME={sales:'Internet sales',breakage:'Breakage',churn:'Churn'};
+  const GF_LEVER_NAME={sales:'Internet sales',breakage:'Breakage',churn:'Churn',msales:'Mobile sales',mbreakage:'Mobile breakage',mchurn:'Mobile churn'};
   function gfMeetingFor(fyq){ const p=String(fyq).replace('FY','').split('-Q'); const want=('q'+p[1]+' '+p[0]);
     return (store.meetings||[]).find(m=>String(m.name||'').trim().toLowerCase().replace(/\s+/g,' ')===want) || null; }
   function gfFindPrio(c){ if(!c||!c.data.prioId) return null; for(const m of (store.meetings||[])){ const e=(m.entries||[]).find(x=>x.id===c.data.prioId); if(e) return {m,e}; } return null; }
@@ -6626,7 +6647,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     if(!reviewUnlocked){ showToast('Unlock the Priorities section to open it'); return; }
     if(store.activeId!==f.m.id){ store.activeId=f.m.id; save(); try{ applyTheme(); renderMeetingSel(); }catch(e){} }
     openPrio(f.e.id); }
-  function gfGoStrategy(k){ if(k){ gfOpenLever[k]=true; gfSaveView(); } navTo('swim'); }
+  function gfGoStrategy(k){ if(k){ gfBiz=gfIsMobile(k)?'mobile':'internet'; gfOpenLever[k]=true; gfSaveView(); } navTo('swim'); }
   function gfPrioLink(c,edit){ if(!swLeverKind(c.data.laneId)) return '';
     if(gfFindPrio(c)) return '<div class="sw-plink" onclick="event.stopPropagation();gfOpenPrio(\''+c.id+'\')">⭐ Open company priority →</div>';
     if(!edit) return '';
@@ -6637,15 +6658,15 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
      Trending = what the last full quarter really did (so "change nothing" = same number again).
      On track = trending + the impact of the priorities planned up to that quarter.
      Actual   = what the scorecard shows for that quarter once it has started. */
-  function gfLeverMetric(kind){ return kind==='sales' ? gfTargetMetric('sales') : mxByName(kind==='breakage'?'Breakage %':'Churn %'); }
+  function gfLeverMetric(kind){ return gfTargetMetric(kind); }
   function gfBase(kind){ const m=gfLeverMetric(kind); return m?swRateBaseline(m.name):null; }
   function gfActual(kind,fyq){ try{ const m=gfLeverMetric(kind); if(!m) return null;
       const r=mxRangeFor('q',String(fyq).replace('FY','')); if(!r||r.future||!r.keys||!r.keys.length) return null;
       const a=cgActual(m,r); if(a==null||isNaN(Number(a))) return null;
       const out={value:Number(a),partial:!!r.partial};
-      if(kind==='sales' && r.partial){ const sh=cgShare(r); if(sh>0 && sh<1) out.pace=Math.round(Number(a)/sh); }
+      if(gfRole(kind)==='sales' && r.partial){ const sh=cgShare(r); if(sh>0 && sh<1) out.pace=Math.round(Number(a)/sh); }
       return out; }catch(e){ return null; } }
-  function gfHerdActual(fyq){ try{ const m=mxByName('Active Herd Members'); if(!m) return null;
+  function gfHerdActual(fyq,subs){ try{ const m=mxByName(subs||'Active Herd Members'); if(!m) return null;
       const r=mxRangeFor('q',String(fyq).replace('FY','')); if(!r||r.future||!r.keys||!r.keys.length) return null;
       const v=cgLatestAt(m,r.end); return (v==null||isNaN(Number(v)))?null:{value:Number(v),partial:!!r.partial}; }catch(e){ return null; } }
   /* ---- baseline + how each priority lands ----
@@ -6660,10 +6681,10 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     const ov=(((swConfig||{}).base||{})[kind]||{})[fyq];
     if(ov!=null && ov!=='' && !isNaN(Number(ov))) return {value:Number(ov),fyq:lastQ,set:true,label:'set by us'};
     if(!(fyq>lastQ)) return null;
-    if(kind==='sales'){ let q=gfShiftQ(fyq,-4); for(let n=0;n<4;n++){ if(q<=lastQ){ const a=gfActual(kind,q); if(a && !a.partial) return {value:a.value,fyq:q,label:q.replace('FY','')+' actual'}; } q=gfShiftQ(q,-4); } }
+    if(gfRole(kind)==='sales'){ let q=gfShiftQ(fyq,-4); for(let n=0;n<4;n++){ if(q<=lastQ){ const a=gfActual(kind,q); if(a && !a.partial) return {value:a.value,fyq:q,label:q.replace('FY','')+' actual'}; } q=gfShiftQ(q,-4); } }
     const b=gfBase(kind); return b ? {value:b.value,fyq:b.fyq,label:b.fyq.replace('FY','')+' actual'} : null; }
   function gfLag(c){ const v=c.data.lag; return (v===0||v==='0') ? 0 : 1; }
-  function gfDur(c){ return c.data.dur==='one'||c.data.dur==='ongoing' ? c.data.dur : (swLeverKind(c.data.laneId)==='sales'?'one':'ongoing'); }
+  function gfDur(c){ return c.data.dur==='one'||c.data.dur==='ongoing' ? c.data.dur : (gfRole(swLeverKind(c.data.laneId))==='sales'?'one':'ongoing'); }
   function gfEffStart(c){ return gfShiftQ(c.data.q,gfLag(c)); }
   function gfEffText(c){ const q=gfEffStart(c).replace('FY',''); return gfDur(c)==='one' ? ('one-quarter bump in '+q) : ('ongoing from '+q); }
   function gfSetBase(kind,fyq,val){ if(!canEditSwim()){ renderSwimlanes(); return; } swConfig.base=swConfig.base||{}; swConfig.base[kind]=swConfig.base[kind]||{};
@@ -6675,14 +6696,14 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     const cum=swCards.reduce((a,c)=>{ const v=swImpactFor(c,kind); if(v==null) return a; const es=gfEffStart(c); if(!(es>b.fyq)) return a;
       return (gfDur(c)==='one' ? es===fyq : es<=fyq) ? a+v : a; },0);
     out.base=b.value; out.baseQ=b.fyq; out.baseLabel=b.label; out.baseSet=!!b.set; out.cum=r2(cum);
-    out.track = kind==='sales' ? Math.round(b.value+cum) : Math.max(0,r2(b.value-cum));
-    out.ok = kind==='sales' ? out.track>=target : out.track<=target;
+    out.track = gfRole(kind)==='sales' ? Math.round(b.value+cum) : Math.max(0,r2(b.value-cum));
+    out.ok = gfRole(kind)==='sales' ? out.track>=target : out.track<=target;
     return out; }
   function gfShiftQ(fyq,d){ const p=String(fyq).replace('FY','').split('-Q'); let y=Number(p[0]), q=Number(p[1])+d; while(q>4){ q-=4; y++; } while(q<1){ q+=4; y--; } return 'FY'+y+'-Q'+q; }
-  function gfSetStart(val){ if(!canEditSwim()){ showToast('You can’t change the starting number'); renderSwimlanes(); return; }
-    const v=String(val==null?'':val).trim(); if(v===''||isNaN(Number(v))) delete swConfig.planStart; else swConfig.planStart=Number(v);
-    saveSwimLocal(); dbUpsertSwim({id:'config',kind:'config',data:swConfig}); showToast(swConfig.planStart!=null?'Starting customers set':'Starting customers back to the scorecard number'); renderSwimlanes(); }
-  function gfFmt(kind,v){ return kind==='sales' ? Math.round(v).toLocaleString() : (Math.round(v*100)/100)+'%'; }
+  function gfSetStart(val){ const SK=GF_BIZ[gfBiz].startKey; if(!canEditSwim()){ showToast('You can’t change the starting number'); renderSwimlanes(); return; }
+    const v=String(val==null?'':val).trim(); if(v===''||isNaN(Number(v))) delete swConfig[SK]; else swConfig[SK]=Number(v);
+    saveSwimLocal(); dbUpsertSwim({id:'config',kind:'config',data:swConfig}); showToast(swConfig[SK]!=null?'Starting customers set':'Starting customers back to the scorecard number'); renderSwimlanes(); }
+  function gfFmt(kind,v){ return gfRole(kind)==='sales' ? Math.round(v).toLocaleString() : (Math.round(v*100)/100)+'%'; }
   /* the per-quarter breakdown inside an opened lever: target → trending → priorities → on track → gap */
   function gfLeverBreakdown(k,r){ const t=r.t[k]; const f=v=>gfFmt(k,v);
     const line=(a,b,cls)=>'<div class="gf-bl '+(cls||'')+'"><span>'+a+'</span><b>'+b+'</b></div>';
@@ -6692,10 +6713,10 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     if(t.track==null){ h+= ed ? '<div class="gf-bl"><span>Baseline</span>'+baseIn()+'</div>' : '<div class="gf-bl-note">No finished quarter on the scorecard to set a baseline from yet.</div>'; }
     else {
       h+= ed ? '<div class="gf-bl"><span>Baseline</span>'+baseIn()+'</div>' : line('Baseline <i>('+esc(t.baseLabel||'')+')</i>',f(t.base));
-      h+=line('Priorities <i>(in effect)</i>', t.cum ? (k==='sales' ? '+'+Number(t.cum).toLocaleString() : '−'+t.cum+' pts') : 'none yet');
+      h+=line('Priorities <i>(in effect)</i>', t.cum ? (gfRole(k)==='sales' ? '+'+Number(t.cum).toLocaleString() : '−'+t.cum+' pts') : 'none yet');
       h+=line('Trending',f(t.track),'tot');
       if(t.ok){ cls='ok'; h+='<div class="gf-bl-gap">✓ Trending to hit the target</div>'; }
-      else { cls='short'; const gap = k==='sales' ? (Math.round(t.target-t.track).toLocaleString()+' more sales to find') : ((Math.round((t.track-t.target)*100)/100)+' pts still to find');
+      else { cls='short'; const gap = gfRole(k)==='sales' ? (Math.round(t.target-t.track).toLocaleString()+' more sales to find') : ((Math.round((t.track-t.target)*100)/100)+' pts still to find');
         h+='<div class="gf-bl-gap">'+gap+'</div>'+(t.cum?'':'<div class="gf-bl-note">No priority takes effect this quarter, so it stays at baseline.</div>'); }
     }
     if(t.actual) h+=line(t.actual.partial?'Actual so far':'Actual',f(t.actual.value)+(t.actual.pace!=null?' <i>(pacing '+t.actual.pace.toLocaleString()+')</i>':''),'act');
@@ -6707,7 +6728,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     let qs=[cur], k=cur; for(let i=0;i<4;i++){ k=prevQuarterKey(k); qs.unshift(k); }
     const endQ=gfYear+'-Q4'; let nk=cur, g=0; while((nk<endQ || g<4) && g<16){ nk=nextQ(nk); qs.push(nk); g++; }
     const rows={}; all.forEach(r=>{ rows[r.fyq]=r; });
-    const good=(a,t)=> kind==='sales' ? a>=t : a<=t;
+    const good=(a,t)=> gfRole(kind)==='sales' ? a>=t : a<=t;
     const P=qs.map(q=>{ const fyq='FY'+q, a=gfActual(kind,fyq), r=rows[fyq];
       const target = r ? r.t[kind].target : (kind==='sales' ? gfSalesTarget(fyq) : mxQTarget(m,fyq));
       const done=!!(a && !a.partial);
@@ -6742,7 +6763,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     let read=''; if(lastDone>=0){ const p=P[lastDone]; let prev=null; for(let i=lastDone-1;i>=0;i--){ if(P[i].actual!=null && !P[i].partial){ prev=P[i]; break; } }
       read='<b>'+esc(p.q)+':</b> '+f(p.actual);
       if(p.target!=null) read+=' vs target '+f(p.target)+' — <span class="'+(good(p.actual,p.target)?'ok':'miss')+'">'+(good(p.actual,p.target)?'on target':'off target')+'</span>';
-      if(prev){ const better = kind==='sales' ? p.actual>prev.actual : p.actual<prev.actual; const same=p.actual===prev.actual;
+      if(prev){ const better = gfRole(kind)==='sales' ? p.actual>prev.actual : p.actual<prev.actual; const same=p.actual===prev.actual;
         read+=' · '+(same?'flat':'<span class="'+(better?'ok':'miss')+'">'+(better?'improving':'getting worse')+'</span>')+' vs '+esc(prev.q)+' ('+f(prev.actual)+')'; } }
     return '<div class="gf-chart"><div class="gf-chart-hd"><span class="gf-chart-read">'+read+'</span>'
       +'<span class="gf-legend"><i class="lg-a"></i>Actual <i class="lg-t"></i>Target <i class="lg-f"></i>Trend</span></div>'+svg+'</div>';
@@ -6756,14 +6777,16 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     const edit=canEditSwim(); document.body.classList.toggle('swim-can-edit', edit);
     if(!metricsLoaded){ try{ loadMetricsLocal(); }catch(e){} if(USE_DB){ try{ dbLoadMetrics().then(()=>{ if(screen==='swim') renderSwimlanes(); }); }catch(e){} } }
     LEVER_LANES.forEach(L=>{ if(!swLanes.some(l=>l.id===L.id)){ const ord=(swLanes.length?Math.max.apply(null,swLanes.map(x=>Number(x.data.ord)||0)):0)+1; const row={id:L.id,kind:'lane',data:{name:L.name,color:L.color,ord:ord}}; swLanes.push(row); dbUpsertSwim(row); } });
+    if(gfBizInit){ gfBiz=gfBizInit; gfBizInit=null; }
+    const B=GF_BIZ[gfBiz], KS=B.kinds[0], KB=B.kinds[1], KC=B.kinds[2], mob=(gfBiz==='mobile'), U=B.unit;
     const all=gfRows(); const years=all.map(r=>r.fyq.slice(2,6)).filter((y,i,a)=>a.indexOf(y)===i);
     if(!gfYear || years.indexOf(gfYear)<0){ const cy=String(new Date().getFullYear()); gfYear=years.indexOf(cy)>=0?cy:years[0]; }
     const yi=years.indexOf(gfYear); const R=all.filter(r=>r.fyq.slice(2,6)===gfYear);
-    const nf=n=>Number(n).toLocaleString(); const now=herdNow(); const lbl=q=>esc(String(q).replace('FY',''));
+    const nf=n=>Number(n).toLocaleString(); const now=mob?gfSubsNow(B.subs):herdNow(); const lbl=q=>esc(String(q).replace('FY',''));
     const canEd=k=>{ const m=gfTargetMetric(k); return !!(edit && m && canEditMetric(m)); };
-    const canAny=['sales','breakage','churn'].some(canEd); if(!canAny) gfEditTargets=false;
+    const canAny=B.kinds.some(canEd); if(!canAny) gfEditTargets=false;
     const canT=k=>gfEditTargets && canEd(k);   // targets are locked unless "Edit targets" is on
-    const run=n=>'<div class="gf-run" title="Running customer count after this step, at target">→ '+nf(Math.round(n))+' customers</div>';
+    const run=n=>'<div class="gf-run" title="Running count after this step, at target">→ '+nf(Math.round(n))+' '+U+'</div>';
     const under=(k,r)=>{ const t=r.t[k]; let s='';
       if(t.track!=null) s+='<div class="gf-trk '+(t.ok?'ok':'short')+'" title="Last full quarter’s actual, plus the priorities planned so far">Trending: <b>'+gfFmt(k,t.track)+'</b></div>';
       if(t.actual) s+='<div class="gf-act">'+(t.actual.partial?'So far':'Actual')+': <b>'+gfFmt(k,t.actual.value)+'</b>'+(t.actual.pace!=null?' · pacing '+t.actual.pace.toLocaleString():'')+'</div>';
@@ -6774,28 +6797,29 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       return '<span class="gf-link" onclick="gfToggleLever(\''+k+'\')">'+(gfOpenLever[k]?'▾':'▸')+' '+text+'</span> <span class="sw-count">'+n+'</span>'; };
     const drawer=k=>{ if(!gfOpenLever[k]) return ''; const laneId='swl-'+k;
       const base=gfBase(k);
-      const note = (k==='sales' ? 'What we’ll do differently to sell more' : 'What we’ll do differently to cut '+k)
-        +'<br><span class="gf-pct">'+(k==='sales'?'Baseline is the same quarter last year: what normal activity delivers.':'Baseline is the last finished quarter.')+' Each priority moves it by its number, either as a one-quarter bump or an ongoing change.</span>';
+      const note = (gfRole(k)==='sales' ? 'What we’ll do differently to sell more'+(mob?' mobile':'') : 'What we’ll do differently to cut '+(mob?'mobile ':'')+gfRole(k))
+        +'<br><span class="gf-pct">'+(gfRole(k)==='sales'?'Baseline is the same quarter last year (or the last finished quarter if there’s no history yet): what normal activity delivers.':'Baseline is the last finished quarter.')+' Each priority moves it by its number, either as a one-quarter bump or an ongoing change.</span>';
       const chart=gfChartHtml(k,all);
       return (chart?'<tr class="gf-drawer gf-chartrow"><td colspan="'+(R.length+1)+'">'+chart+'</td></tr>':'')+'<tr class="gf-drawer"><th>'+note+'</th>'+R.map(r=>{ const cards=swCards.filter(c=>c.data.laneId===laneId && c.data.q===r.fyq).sort((a,b)=>((a.data.ord||0)-(b.data.ord||0)));
         return '<td class="gf-drop" data-lane="'+laneId+'" data-q="'+r.fyq+'"><div class="gf-qtag">'+lbl(r.fyq).replace('-',' ')+'</div>'+gfLeverBreakdown(k,r)+cards.map(c=>swCardHtml(c,edit)).join('')
           +swCards.filter(c=>c.data.q===r.fyq && c.data.laneId!==laneId && swLeverKind(c.data.laneId) && swImpactFor(c,k)!=null).map(c=>swLinkedHtml(c,k,edit)).join('')
           +(edit?'<button class="swim-add gf-add" onclick="openSwCard(\''+laneId+'\',\''+r.fyq+'\')">＋ add priority for '+lbl(r.fyq).replace('-',' ')+'</button>':(cards.length?'':'<span class="sw-empty">—</span>'))+'</td>'; }).join('')+'</tr>'; };
-    let h='<div class="gf-panel"><div class="gf-top"><div><div class="gf-hd">🎯 3-Year Growth Funnel</div>'
-      +'<div class="gf-sub">Toward the BHAG — 50% of Atlantic homes (~515,000). The big numbers are the targets we’ve set. Under each: where we’re trending — last quarter’s actual plus the priorities planned — and the actual once the quarter is underway. Click a lever to see the plan behind it.</div></div>'
+    let h='<div class="gf-panel"><div class="gf-biz">'+['internet','mobile'].map(b=>'<button class="'+(gfBiz===b?'on':'')+'" onclick="gfSetBiz(\''+b+'\')">'+(b==='mobile'?'📱 ':'🌐 ')+GF_BIZ[b].label+'</button>').join('')+'</div>'
+      +'<div class="gf-top"><div><div class="gf-hd">🎯 '+(mob?'Mobile Growth Funnel':'3-Year Growth Funnel')+'</div>'
+      +'<div class="gf-sub">'+(mob?'Mobile lines: sales in, breakage and churn out.':'Toward the BHAG — 50% of Atlantic homes (~515,000).')+' The big numbers are the targets we’ve set. Under each: where we’re trending — last quarter’s actual plus the priorities planned — and the actual once the quarter is underway. Click a lever to see the plan behind it.</div></div>'
       +'<div class="gf-yearnav">'+(canAny?'<button class="btn '+(gfEditTargets?'':'ghost ')+'sm" style="margin-right:10px" onclick="gfToggleEdit()">'+(gfEditTargets?'✓ Done editing':'✎ Edit targets')+'</button>':'')+'<button class="btn ghost sm" '+(yi<=0?'disabled':'')+' onclick="gfSetYear(\''+(years[yi-1]||gfYear)+'\')">‹</button><span class="gf-year">'+esc(gfYear)+'</span><button class="btn ghost sm" '+(yi>=years.length-1?'disabled':'')+' onclick="gfSetYear(\''+(years[yi+1]||gfYear)+'\')">›</button></div></div>';
-    if(now!=null) h+='<div class="gf-live">Herd today: <b>'+nf(now)+'</b> · '+lbl(all[0].fyq)+' ending target <b>'+nf(all[0].ending)+'</b>'+(all[0].hasTrack?' · trending to <b>'+nf(all[0].trackEnd)+'</b>':'')+'</div>';
+    if(now!=null) h+='<div class="gf-live">'+(mob?'Mobile lines today':'Herd today')+': <b>'+nf(now)+'</b> · '+lbl(all[0].fyq)+' ending target <b>'+nf(all[0].ending)+'</b>'+(all[0].hasTrack?' · trending to <b>'+nf(all[0].trackEnd)+'</b>':'')+'</div>';
     if(gfEditTargets) h+='<div class="gf-editnote">Editing targets — each change saves to that quarter on the scorecard metric. Click “Done editing” to lock them again.</div>';
     if(edit) h+='<div class="gf-movebar"><span>Drop on a quarter to move it to another year:</span>'+all.filter(r=>r.fyq.slice(2,6)!==gfYear).map(r=>'<span class="gf-drop gf-chipdrop" data-q="'+r.fyq+'">'+lbl(r.fyq)+'</span>').join('')+'</div>';
     h+='<div class="gf-scroll"><table class="gf-tbl yr"><thead><tr><th></th>'+R.map(r=>'<th>'+lbl(r.fyq)+'</th>').join('')+'</tr></thead><tbody>'
-      + row('Starting customers<div class="gf-rowsub">Customers at the start of the quarter — from Active Herd Members on the scorecard unless we’ve set it</div>', r=>((gfEditTargets && edit && r.fyq===all[0].fyq)?'<input type="number" step="1" class="gf-in" value="'+(swConfig.planStart!=null?esc(String(swConfig.planStart)):'')+'" placeholder="'+esc(String(r.start))+'" title="Set the starting customer count. Leave blank to use the scorecard." onchange="gfSetStart(this.value)">':nf(r.start))+'<div class="gf-rowsub">'+(r.startSrc==='set'?'set by us':r.startSrc==='actual'?'actual':r.startSrc==='today'?'herd today':r.startSrc==='target'?'if prior quarter hits target':'plan default')+'</div>')
-      + row(lever('sales','+ Internet sales'), r=>(canT('sales')?tIn('sales',r,r.sales):'<span class="gf-tgt">'+nf(r.sales)+'</span>')+run(r.start+r.sales)+under('sales',r),'pos') + drawer('sales')
-      + row(lever('breakage','− Breakage'), r=>(canT('breakage')?tIn('breakage',r,r.br,'sm')+'<span class="gf-pct">%</span>':'<span class="gf-tgt">'+r.br+'%</span>')+' <span class="gf-pct">= −'+nf(r.breakage)+'</span>'+run(r.start+r.sales-r.breakage)+under('breakage',r),'neg') + drawer('breakage')
-      + row(lever('churn','− Churn'), r=>(canT('churn')?tIn('churn',r,r.ch,'sm')+'<span class="gf-pct">%</span>':'<span class="gf-tgt">'+r.ch+'%</span>')+' <span class="gf-pct">= −'+nf(r.churn)+'</span>'+run(r.start+r.sales-r.breakage-r.churn)+under('churn',r),'neg') + drawer('churn')
-      + row('= Ending customers', r=>'<span class="gf-tgt">'+nf(r.ending)+'</span>'
-          +(r.hasTrack?'<div class="gf-trk '+(r.trackEnd>=r.ending?'ok':'short')+'" title="Ending customers if sales, breakage and churn land where they’re trending">Trending: <b>'+nf(r.trackEnd)+'</b>'+(r.trackEnd<r.ending?' <span class="gf-pct">('+nf(r.ending-r.trackEnd)+' short)</span>':'')+'</div>':'')
+      + row('Starting '+U+'<div class="gf-rowsub">'+(mob?'Lines':'Customers')+' at the start of the quarter — from '+esc(B.subs)+' on the scorecard unless we’ve set it</div>', r=>((gfEditTargets && edit && r.fyq===all[0].fyq)?'<input type="number" step="1" class="gf-in" value="'+(swConfig[B.startKey]!=null?esc(String(swConfig[B.startKey])):'')+'" placeholder="'+esc(String(r.start))+'" title="Set the starting count. Leave blank to use the scorecard." onchange="gfSetStart(this.value)">':nf(r.start))+'<div class="gf-rowsub">'+(r.startSrc==='set'?'set by us':r.startSrc==='actual'?'actual':r.startSrc==='today'?(mob?'lines today':'herd today'):r.startSrc==='target'?'if prior quarter hits target':'plan default')+'</div>')
+      + row(lever(KS,'+ '+(mob?'Mobile':'Internet')+' sales'), r=>(canT(KS)?tIn(KS,r,r.sales):'<span class="gf-tgt">'+nf(r.sales)+'</span>')+run(r.start+r.sales)+under(KS,r),'pos') + drawer(KS)
+      + row(lever(KB,'− Breakage'), r=>(canT(KB)?tIn(KB,r,r.br,'sm')+'<span class="gf-pct">%</span>':'<span class="gf-tgt">'+r.br+'%</span>')+' <span class="gf-pct">= −'+nf(r.breakage)+'</span>'+(r.brDef?'<div class="gf-rowsub">placeholder — no target set</div>':'')+run(r.start+r.sales-r.breakage)+under(KB,r),'neg') + drawer(KB)
+      + row(lever(KC,'− Churn'), r=>(canT(KC)?tIn(KC,r,r.ch,'sm')+'<span class="gf-pct">%</span>':'<span class="gf-tgt">'+r.ch+'%</span>')+' <span class="gf-pct">= −'+nf(r.churn)+'</span>'+(r.chDef?'<div class="gf-rowsub">placeholder — no target set</div>':'')+run(r.start+r.sales-r.breakage-r.churn)+under(KC,r),'neg') + drawer(KC)
+      + row('= Ending '+U, r=>'<span class="gf-tgt">'+nf(r.ending)+'</span>'
+          +(r.hasTrack?'<div class="gf-trk '+(r.trackEnd>=r.ending?'ok':'short')+'" title="Ending '+U+' if sales, breakage and churn land where they’re trending">Trending: <b>'+nf(r.trackEnd)+'</b>'+(r.trackEnd<r.ending?' <span class="gf-pct">('+nf(r.ending-r.trackEnd)+' short)</span>':'')+'</div>':'')
           +(r.herdActual?'<div class="gf-act">'+(r.herdActual.partial?'Now':'Actual')+': <b>'+nf(r.herdActual.value)+'</b></div>':'')
-          +(r.herdTarget!=null&&Math.abs(r.herdTarget-r.ending)>1?'<div class="gf-goal">herd goal '+nf(r.herdTarget)+'</div>':''),'end')
+          +(r.herdTarget!=null&&Math.abs(r.herdTarget-r.ending)>1?'<div class="gf-goal">'+(mob?'lines goal ':'herd goal ')+nf(r.herdTarget)+'</div>':''),'end')
       +'</tbody></table></div></div>';
     wrap.innerHTML=h;
     if(edit) enableStrategyDrag();
@@ -6827,27 +6851,28 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     { const ex=mxQExplicit(sales,fyq); if(ex!=null) return ex; const ex2=mxQExplicit(mxByName('Marketing Sales Numbers'),fyq); if(ex2!=null) return ex2; }
     if(sales){ const kids=(metricsStore||[]).filter(x=>x&&x.parent===sales.id); if(kids.length){ let s=0,any=false; kids.forEach(k=>{ const t=mxQTarget(k,fyq); if(t!=null){ s+=t; any=true; } }); if(any) return s; } const st=mxQTarget(sales,fyq); if(st!=null) return st; }
     const msn=mxQTarget(mxByName('Marketing Sales Numbers'),fyq); if(msn!=null) return msn; return null; }
-  function gfRows(){ const now=herdNow(); const out=[]; let prev=null, tPrev=null;
-    const bases={sales:gfBase('sales'),breakage:gfBase('breakage'),churn:gfBase('churn')};
+  function gfSubsNow(name){ try{ const m=mxByName(name); if(!m||!m.values) return null; const ks=Object.keys(m.values).filter(k=>m.values[k]!=null && m.values[k]!=='' && !isNaN(Number(m.values[k]))).sort(); return ks.length?Number(m.values[ks[ks.length-1]]):null; }catch(e){ return null; } }
+  function gfRows(biz){ const B=GF_BIZ[biz||gfBiz], mob=(B===GF_BIZ.mobile), KS=B.kinds[0], KB=B.kinds[1], KC=B.kinds[2];
+    const now=mob?gfSubsNow(B.subs):herdNow(); const out=[]; let prev=null, tPrev=null; const subsM=mxByName(B.subs);
     GROWTH_PLAN.forEach((base,i)=>{ const fyq=base.q;
-      let sales=gfSalesTarget(fyq); let br=mxQTarget(mxByName('Breakage %'),fyq); let ch=mxQTarget(mxByName('Churn %'),fyq);
-      const live=(sales!=null)||(br!=null)||(ch!=null);
-      if(sales==null) sales=base.sales; if(br==null) br=10; if(ch==null) ch=3;
-      /* Starting = Active Herd Members at the start of the quarter. A quarter that has begun uses the
-         real reading from just before its first week; the next one up uses today's herd; later
+      let sales=mob?mxQTarget(gfTargetMetric(KS),fyq):gfSalesTarget(fyq); let br=mxQTarget(gfTargetMetric(KB),fyq); let ch=mxQTarget(gfTargetMetric(KC),fyq);
+      const live=(sales!=null)||(br!=null)||(ch!=null); const brDef=(br==null)&&mob, chDef=(ch==null)&&mob;
+      if(sales==null) sales=mob?2500:base.sales; if(br==null) br=B.brDef; if(ch==null) ch=B.chDef;
+      /* Starting = the subscriber metric at the start of the quarter. A quarter that has begun uses the
+         real reading from just before its first week; the next one up uses today's number; later
          quarters assume the quarter before lands on its target. */
-      let start=(i===0)?(now!=null?now:base.start):prev, startSrc=(i===0)?(now!=null?'today':'plan'):'target', actualStart=false;
-      try{ const hm=mxByName('Active Herd Members'); const rg=mxRangeFor('q',fyq.replace('FY',''));
-        if(hm && rg && !rg.future && rg.keys && rg.keys.length){ const b=metricBaseline(hm,fyq.replace('FY','')); if(b!=null && !isNaN(Number(b))){ start=Number(b); startSrc='actual'; actualStart=true; } } }catch(e){}
+      let start=(i===0)?(now!=null?now:(mob?0:base.start)):prev, startSrc=(i===0)?(now!=null?'today':'plan'):'target', actualStart=false;
+      try{ const rg=mxRangeFor('q',fyq.replace('FY',''));
+        if(subsM && rg && !rg.future && rg.keys && rg.keys.length){ const b=metricBaseline(subsM,fyq.replace('FY','')); if(b!=null && !isNaN(Number(b))){ start=Number(b); startSrc='actual'; actualStart=true; } } }catch(e){}
       /* a starting number the team has typed in for the first plan quarter wins over the scorecard */
-      if(i===0){ const ov=(swConfig||{}).planStart; if(ov!=null && ov!=='' && !isNaN(Number(ov))){ start=Number(ov); startSrc='set'; actualStart=true; } }
+      if(i===0){ const ov=(swConfig||{})[B.startKey]; if(ov!=null && ov!=='' && !isNaN(Number(ov))){ start=Number(ov); startSrc='set'; actualStart=true; } }
       const breakage=Math.round(sales*br/100); const churn=Math.round(start*ch/100); const ending=Math.round(start+sales-breakage-churn);
-      /* the same funnel, run on where each lever is on track to land instead of its target */
-      const t={sales:gfTrack('sales',fyq,bases.sales,sales),breakage:gfTrack('breakage',fyq,bases.breakage,br),churn:gfTrack('churn',fyq,bases.churn,ch)};
-      const hasTrack=t.sales.track!=null||t.breakage.track!=null||t.churn.track!=null;
-      const ts=t.sales.track!=null?t.sales.track:sales, tb=t.breakage.track!=null?t.breakage.track:br, tc=t.churn.track!=null?t.churn.track:ch;
+      /* the same funnel, run on where each lever is trending instead of its target */
+      const t={}; t[KS]=gfTrack(KS,fyq,null,sales); t[KB]=gfTrack(KB,fyq,null,br); t[KC]=gfTrack(KC,fyq,null,ch);
+      const hasTrack=t[KS].track!=null||t[KB].track!=null||t[KC].track!=null;
+      const ts=t[KS].track!=null?t[KS].track:sales, tb=t[KB].track!=null?t[KB].track:br, tc=t[KC].track!=null?t[KC].track:ch;
       const tStart=(i===0||actualStart)?start:tPrev; const trackEnd=Math.round(tStart+ts-ts*tb/100-tStart*tc/100);
-      out.push({fyq,start,sales,br,ch,breakage,churn,ending,herdTarget:mxQTarget(mxByName('Active Herd Members'),fyq),live,startSrc,t,hasTrack,trackEnd,herdActual:gfHerdActual(fyq)});
+      out.push({fyq,start,sales,br,ch,breakage,churn,ending,brDef,chDef,herdTarget:(mob?mxQExplicit(subsM,fyq):mxQTarget(subsM,fyq)),live,startSrc,t,hasTrack,trackEnd,herdActual:gfHerdActual(fyq,B.subs)});
       prev=ending; tPrev=trackEnd; });
     return out; }
   function growthFunnelHtml(){
@@ -6874,7 +6899,10 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
   const LEVER_LANES=[
     {id:'swl-sales',    name:'Internet Sales — how we drive it', color:'green'},
     {id:'swl-breakage', name:'Breakage — how we cut it',        color:'amber'},
-    {id:'swl-churn',    name:'Churn — how we cut it',           color:'pink'}
+    {id:'swl-churn',    name:'Churn — how we cut it',           color:'pink'},
+    {id:'swl-msales',   name:'Mobile Sales — how we drive it',  color:'teal'},
+    {id:'swl-mbreakage',name:'Mobile Breakage — how we cut it', color:'amber'},
+    {id:'swl-mchurn',   name:'Mobile Churn — how we cut it',    color:'blue'}
   ];
   let swOpenLanes={};
   function swLaneOpen(id){ return (swOpenLanes[id]!==undefined) ? swOpenLanes[id] : LEVER_LANES.some(L=>L.id===id); }
@@ -6924,13 +6952,13 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     wrap.innerHTML=h;
   }
   /* which funnel lever a lane feeds, if any */
-  function swLeverKind(laneId){ return laneId==='swl-sales'?'sales':laneId==='swl-breakage'?'breakage':laneId==='swl-churn'?'churn':''; }
+  function swLeverKind(laneId){ const k=String(laneId||'').replace(/^swl-/,''); return SW_KINDS.indexOf(k)>=0 ? k : ''; }
   /* one priority can move more than one lever (e.g. more service staff cuts churn AND breakage):
      its home lever's number is data.impact, the others live in data.also = {sales, breakage, churn} */
-  const SW_KINDS=['sales','breakage','churn'];
+  const SW_KINDS=['sales','breakage','churn','msales','mbreakage','mchurn'];
   function swImpactFor(c,kind){ if(!c||!c.data) return null; const v=(swLeverKind(c.data.laneId)===kind) ? c.data.impact : (c.data.also||{})[kind];
     return (v==null||v===''||isNaN(Number(v))||Number(v)===0) ? null : Number(v); }
-  function swImpactText(kind,v){ return kind==='sales' ? ('+'+Number(v).toLocaleString()+' sales') : ('−'+Number(v)+' pts '+kind); }
+  function swImpactText(kind,v){ const mb=gfIsMobile(kind)?'mobile ':''; return gfRole(kind)==='sales' ? ('+'+Number(v).toLocaleString()+' '+mb+'sales') : ('−'+Number(v)+' pts '+mb+gfRole(kind)); }
   function swImpactChip(c){ const k=swLeverKind(c.data.laneId); if(!k) return ''; const v=c.data.impact;
     let h=(v==null||isNaN(Number(v))) ? '<div class="sw-impact none">no impact set</div>' : '<div class="sw-impact">'+swImpactText(k,v)+'</div>';
     SW_KINDS.forEach(o=>{ if(o===k) return; const ov=swImpactFor(c,o); if(ov!=null) h+='<div class="sw-impact also">also '+swImpactText(o,ov)+'</div>'; });
@@ -6939,7 +6967,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
   /* a priority that lives under another lever but also moves this one — shown here as a linked card */
   function swLinkedHtml(c,kind,edit){ const col=swColor(c.data.color); const home=swLeverKind(c.data.laneId);
     return '<div class="swim-card linked" draggable="false" data-id="'+c.id+'" style="background:'+col.bg+'" '+(edit?'onclick="openSwCard(null,null,\''+c.id+'\')"':'')+' title="Lives under '+home+' — also moves '+kind+'">'
-      +'<div class="sw-from">↪ from '+(home==='sales'?'Internet sales':home.charAt(0).toUpperCase()+home.slice(1))+'</div>'+esc(c.data.text||'').replace(/\n/g,'<br>')
+      +'<div class="sw-from">↪ from '+esc(GF_LEVER_NAME[home]||home)+'</div>'+esc(c.data.text||'').replace(/\n/g,'<br>')
       +'<div class="sw-impact">'+swImpactText(kind,swImpactFor(c,kind))+'</div><div class="sw-eff">'+esc(gfEffText(c))+'</div></div>'; }
   /* last full quarter's actual for a rate metric — the starting point the planned cuts come off */
   function swRateBaseline(name){ try{ const m=mxByName(name); if(!m) return null; normalizeMetric(m);
@@ -7013,15 +7041,15 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     document.getElementById('swc-text').value=editing?(c.data.text||''):'';
     { const lid=editing?c.data.laneId:(laneId||''); const kind=swLeverKind(lid); const row=document.getElementById('swc-impact-row');
       if(row){ row.style.display=kind?'block':'none';
-        if(kind){ document.getElementById('swc-impact-lbl').textContent = kind==='sales' ? 'Extra internet sales per quarter this adds' : ('Expected '+(kind==='breakage'?'breakage':'churn')+' reduction (percentage points)');
-          document.getElementById('swc-impact').placeholder = kind==='sales' ? 'e.g. 500' : 'e.g. 0.5';
-          document.getElementById('swc-impact-hint').textContent = kind==='sales' ? 'Extra sales on top of the baseline. Below, say when it lands and whether it’s a one-quarter bump or an ongoing change.' : 'Percentage points off the baseline. Below, say when it lands and whether it lasts.';
+        if(kind){ document.getElementById('swc-impact-lbl').textContent = gfRole(kind)==='sales' ? ('Extra '+(gfIsMobile(kind)?'mobile':'internet')+' sales per quarter this adds') : ('Expected '+(GF_LEVER_NAME[kind]||kind).toLowerCase()+' reduction (percentage points)');
+          document.getElementById('swc-impact').placeholder = gfRole(kind)==='sales' ? 'e.g. 500' : 'e.g. 0.5';
+          document.getElementById('swc-impact-hint').textContent = gfRole(kind)==='sales' ? 'Extra sales on top of the baseline. Below, say when it lands and whether it’s a one-quarter bump or an ongoing change.' : 'Percentage points off the baseline. Below, say when it lands and whether it lasts.';
           document.getElementById('swc-impact').value = (editing && c.data.impact!=null) ? c.data.impact : '';
           document.getElementById('swc-lag').value = editing ? String(gfLag(c)) : '1';
-          document.getElementById('swc-dur').value = editing ? gfDur(c) : (kind==='sales'?'one':'ongoing');
+          document.getElementById('swc-dur').value = editing ? gfDur(c) : (gfRole(kind)==='sales'?'one':'ongoing');
           { const al=(editing&&c.data.also)||{}; const box=document.getElementById('swc-also');
             if(box) box.innerHTML='<label style="display:block;margin-top:10px;">Does it move another lever too? <span style="font-weight:400;opacity:.7;">(optional)</span></label><div class="sw-alsorow">'
-              +SW_KINDS.filter(o=>o!==kind).map(o=>'<div><span>'+(o==='sales'?'Extra internet sales / quarter':(o.charAt(0).toUpperCase()+o.slice(1))+' cut (pts)')+'</span><input type="number" step="any" min="0" id="swc-also-'+o+'" placeholder="'+(o==='sales'?'e.g. 200':'e.g. 0.3')+'" value="'+(al[o]!=null?esc(String(al[o])):'')+'"></div>').join('')+'</div>'; }
+              +SW_KINDS.filter(o=>o!==kind).map(o=>'<div><span>'+(gfRole(o)==='sales'?('Extra '+(gfIsMobile(o)?'mobile':'internet')+' sales / quarter'):esc(GF_LEVER_NAME[o])+' cut (pts)')+'</span><input type="number" step="any" min="0" id="swc-also-'+o+'" placeholder="'+(gfRole(o)==='sales'?'e.g. 200':'e.g. 0.3')+'" value="'+(al[o]!=null?esc(String(al[o])):'')+'"></div>').join('')+'</div>'; }
           const curTag=(editing&&c.data.tag)||''; const tags=SW_TAGS.slice(); if(curTag && tags.indexOf(curTag)<0) tags.push(curTag);
           document.getElementById('swc-tag').innerHTML='<option value="">— none —</option>'+tags.map(t=>'<option value="'+esc(t)+'"'+(t===curTag?' selected':'')+'>'+esc(t)+'</option>').join(''); } } }
     const qs=(swLeverKind(editing?c.data.laneId:(laneId||'')) ? GROWTH_PLAN.map(p=>p.q) : swQuarters()); if(editing && qs.indexOf(c.data.q)<0) qs.unshift(c.data.q);
