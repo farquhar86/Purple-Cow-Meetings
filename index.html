@@ -2928,6 +2928,10 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       <input type="number" step="any" min="0" id="swc-impact" style="width:100%;" placeholder="">
       <p class="block-desc" id="swc-impact-hint" style="margin:4px 0 0;font-size:.76rem;"></p>
       <div id="swc-also"></div>
+      <div class="sw-alsorow" style="margin-top:10px;">
+        <div><span>When will we see it?</span><select id="swc-lag" style="width:100%;"><option value="0">The same quarter</option><option value="1">The quarter after</option></select></div>
+        <div><span>How long does it last?</span><select id="swc-dur" style="width:100%;"><option value="one">One quarter, then back to baseline</option><option value="ongoing">Ongoing — it sticks</option></select></div>
+      </div>
       <label style="display:block;margin-top:10px;">Label</label>
       <select id="swc-tag" style="width:100%;"></select>
     </div>
@@ -6644,13 +6648,34 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
   function gfHerdActual(fyq){ try{ const m=mxByName('Active Herd Members'); if(!m) return null;
       const r=mxRangeFor('q',String(fyq).replace('FY','')); if(!r||r.future||!r.keys||!r.keys.length) return null;
       const v=cgLatestAt(m,r.end); return (v==null||isNaN(Number(v)))?null:{value:Number(v),partial:!!r.partial}; }catch(e){ return null; } }
-  function gfTrack(kind,fyq,base,target){ const laneId='swl-'+kind; const r2=n=>Math.round(n*100)/100;
+  /* ---- baseline + how each priority lands ----
+     Baseline = what normal activity delivers with no new priorities:
+       · sales: the same quarter a year earlier (sales are seasonal — Q1 slow, Q3 best)
+       · breakage / churn: the last finished quarter
+       · or a number the team has typed in for that quarter (Edit targets)
+     Each priority says WHEN it lands (same quarter or the one after) and HOW LONG it lasts
+     (a one-quarter bump that falls back to baseline, or an ongoing change). */
+  function gfLastQ(){ return 'FY'+prevQuarterKey(quarterKeyOf(new Date())); }
+  function gfBaseFor(kind,fyq){ const lastQ=gfLastQ();
+    const ov=(((swConfig||{}).base||{})[kind]||{})[fyq];
+    if(ov!=null && ov!=='' && !isNaN(Number(ov))) return {value:Number(ov),fyq:lastQ,set:true,label:'set by us'};
+    if(!(fyq>lastQ)) return null;
+    if(kind==='sales'){ let q=gfShiftQ(fyq,-4); for(let n=0;n<4;n++){ if(q<=lastQ){ const a=gfActual(kind,q); if(a && !a.partial) return {value:a.value,fyq:q,label:q.replace('FY','')+' actual'}; } q=gfShiftQ(q,-4); } }
+    const b=gfBase(kind); return b ? {value:b.value,fyq:b.fyq,label:b.fyq.replace('FY','')+' actual'} : null; }
+  function gfLag(c){ const v=c.data.lag; return (v===0||v==='0') ? 0 : 1; }
+  function gfDur(c){ return c.data.dur==='one'||c.data.dur==='ongoing' ? c.data.dur : (swLeverKind(c.data.laneId)==='sales'?'one':'ongoing'); }
+  function gfEffStart(c){ return gfShiftQ(c.data.q,gfLag(c)); }
+  function gfEffText(c){ const q=gfEffStart(c).replace('FY',''); return gfDur(c)==='one' ? ('one-quarter bump in '+q) : ('ongoing from '+q); }
+  function gfSetBase(kind,fyq,val){ if(!canEditSwim()){ renderSwimlanes(); return; } swConfig.base=swConfig.base||{}; swConfig.base[kind]=swConfig.base[kind]||{};
+    const v=String(val==null?'':val).trim(); if(v===''||isNaN(Number(v))) delete swConfig.base[kind][fyq]; else swConfig.base[kind][fyq]=Number(v);
+    saveSwimLocal(); dbUpsertSwim({id:'config',kind:'config',data:swConfig}); showToast('Baseline saved'); renderSwimlanes(); }
+  function gfTrack(kind,fyq,base,target){ const r2=n=>Math.round(n*100)/100;
     const out={target:target,base:null,baseQ:null,cum:0,track:null,actual:gfActual(kind,fyq)};
-    if(!base || !(fyq>base.fyq)) return out;
-    /* one-quarter lag: work done in a quarter shows up in the numbers the quarter after */
-    const cum=swCards.filter(c=>c.data.q>=base.fyq && c.data.q<fyq).reduce((a,c)=>a+(swImpactFor(c,kind)||0),0);
-    out.base=base.value; out.baseQ=base.fyq; out.cum=r2(cum);
-    out.track = kind==='sales' ? Math.round(base.value+cum) : Math.max(0,r2(base.value-cum));
+    const b=gfBaseFor(kind,fyq); if(!b) return out;
+    const cum=swCards.reduce((a,c)=>{ const v=swImpactFor(c,kind); if(v==null) return a; const es=gfEffStart(c); if(!(es>b.fyq)) return a;
+      return (gfDur(c)==='one' ? es===fyq : es<=fyq) ? a+v : a; },0);
+    out.base=b.value; out.baseQ=b.fyq; out.baseLabel=b.label; out.baseSet=!!b.set; out.cum=r2(cum);
+    out.track = kind==='sales' ? Math.round(b.value+cum) : Math.max(0,r2(b.value-cum));
     out.ok = kind==='sales' ? out.track>=target : out.track<=target;
     return out; }
   function gfShiftQ(fyq,d){ const p=String(fyq).replace('FY','').split('-Q'); let y=Number(p[0]), q=Number(p[1])+d; while(q>4){ q-=4; y++; } while(q<1){ q+=4; y--; } return 'FY'+y+'-Q'+q; }
@@ -6662,14 +6687,16 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
   function gfLeverBreakdown(k,r){ const t=r.t[k]; const f=v=>gfFmt(k,v);
     const line=(a,b,cls)=>'<div class="gf-bl '+(cls||'')+'"><span>'+a+'</span><b>'+b+'</b></div>';
     let h=line('Target',f(t.target),'tgt'), cls='';
-    if(t.track==null){ h+='<div class="gf-bl-note">No finished quarter on the scorecard to trend from yet.</div>'; }
+    const ed=gfEditTargets && canEditSwim();
+    const baseIn=()=>'<input type="number" step="any" class="gf-in sm" style="width:74px" value="'+(t.baseSet?esc(String(t.base)):'')+'" placeholder="'+(t.base!=null&&!t.baseSet?esc(String(Math.round(t.base*100)/100)):'auto')+'" title="Set the baseline for this quarter. Leave blank to use history." onchange="gfSetBase(\''+k+'\',\''+r.fyq+'\',this.value)">';
+    if(t.track==null){ h+= ed ? '<div class="gf-bl"><span>Baseline</span>'+baseIn()+'</div>' : '<div class="gf-bl-note">No finished quarter on the scorecard to set a baseline from yet.</div>'; }
     else {
-      h+=line('Last quarter <i>('+esc(String(t.baseQ).replace('FY',''))+' actual)</i>',f(t.base));
-      h+=line('Priorities <i>(earlier quarters)</i>', t.cum ? (k==='sales' ? '+'+Number(t.cum).toLocaleString() : '−'+t.cum+' pts') : 'none yet');
-      h+=line('Trend with priorities',f(t.track),'tot');
+      h+= ed ? '<div class="gf-bl"><span>Baseline</span>'+baseIn()+'</div>' : line('Baseline <i>('+esc(t.baseLabel||'')+')</i>',f(t.base));
+      h+=line('Priorities <i>(in effect)</i>', t.cum ? (k==='sales' ? '+'+Number(t.cum).toLocaleString() : '−'+t.cum+' pts') : 'none yet');
+      h+=line('Trending',f(t.track),'tot');
       if(t.ok){ cls='ok'; h+='<div class="gf-bl-gap">✓ Trending to hit the target</div>'; }
       else { cls='short'; const gap = k==='sales' ? (Math.round(t.target-t.track).toLocaleString()+' more sales to find') : ((Math.round((t.track-t.target)*100)/100)+' pts still to find');
-        h+='<div class="gf-bl-gap">'+gap+'</div><div class="gf-bl-note">'+(t.cum?'':'Nothing planned ahead of it, so it stays where it is. ')+'To move this quarter, the work has to land in '+esc(gfShiftQ(r.fyq,-1).replace('FY',''))+' or earlier.</div>'; }
+        h+='<div class="gf-bl-gap">'+gap+'</div>'+(t.cum?'':'<div class="gf-bl-note">No priority takes effect this quarter, so it stays at baseline.</div>'); }
     }
     if(t.actual) h+=line(t.actual.partial?'Actual so far':'Actual',f(t.actual.value)+(t.actual.pace!=null?' <i>(pacing '+t.actual.pace.toLocaleString()+')</i>':''),'act');
     return '<div class="sw-sum gf-bd '+cls+'">'+h+'</div>'; }
@@ -6748,7 +6775,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
     const drawer=k=>{ if(!gfOpenLever[k]) return ''; const laneId='swl-'+k;
       const base=gfBase(k);
       const note = (k==='sales' ? 'What we’ll do differently to sell more' : 'What we’ll do differently to cut '+k)
-        +(base?'<br><span class="gf-pct">Change nothing and we trend at '+gfFmt(k,base.value)+' — what '+esc(base.fyq.replace('FY',''))+' actually did. Each priority moves it by its number, starting the quarter after the work is done.</span>':'');
+        +'<br><span class="gf-pct">'+(k==='sales'?'Baseline is the same quarter last year: what normal activity delivers.':'Baseline is the last finished quarter.')+' Each priority moves it by its number, either as a one-quarter bump or an ongoing change.</span>';
       const chart=gfChartHtml(k,all);
       return (chart?'<tr class="gf-drawer gf-chartrow"><td colspan="'+(R.length+1)+'">'+chart+'</td></tr>':'')+'<tr class="gf-drawer"><th>'+note+'</th>'+R.map(r=>{ const cards=swCards.filter(c=>c.data.laneId===laneId && c.data.q===r.fyq).sort((a,b)=>((a.data.ord||0)-(b.data.ord||0)));
         return '<td class="gf-drop" data-lane="'+laneId+'" data-q="'+r.fyq+'"><div class="gf-qtag">'+lbl(r.fyq).replace('-',' ')+'</div>'+gfLeverBreakdown(k,r)+cards.map(c=>swCardHtml(c,edit)).join('')
@@ -6907,13 +6934,13 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
   function swImpactChip(c){ const k=swLeverKind(c.data.laneId); if(!k) return ''; const v=c.data.impact;
     let h=(v==null||isNaN(Number(v))) ? '<div class="sw-impact none">no impact set</div>' : '<div class="sw-impact">'+swImpactText(k,v)+'</div>';
     SW_KINDS.forEach(o=>{ if(o===k) return; const ov=swImpactFor(c,o); if(ov!=null) h+='<div class="sw-impact also">also '+swImpactText(o,ov)+'</div>'; });
-    if(v!=null && !isNaN(Number(v))) h+='<div class="sw-eff">shows up from '+esc(gfShiftQ(c.data.q,1).replace('FY',''))+'</div>';
+    if(v!=null && !isNaN(Number(v))) h+='<div class="sw-eff">'+esc(gfEffText(c))+'</div>';
     return h; }
   /* a priority that lives under another lever but also moves this one — shown here as a linked card */
   function swLinkedHtml(c,kind,edit){ const col=swColor(c.data.color); const home=swLeverKind(c.data.laneId);
     return '<div class="swim-card linked" draggable="false" data-id="'+c.id+'" style="background:'+col.bg+'" '+(edit?'onclick="openSwCard(null,null,\''+c.id+'\')"':'')+' title="Lives under '+home+' — also moves '+kind+'">'
       +'<div class="sw-from">↪ from '+(home==='sales'?'Internet sales':home.charAt(0).toUpperCase()+home.slice(1))+'</div>'+esc(c.data.text||'').replace(/\n/g,'<br>')
-      +'<div class="sw-impact">'+swImpactText(kind,swImpactFor(c,kind))+'</div><div class="sw-eff">shows up from '+esc(gfShiftQ(c.data.q,1).replace('FY',''))+'</div></div>'; }
+      +'<div class="sw-impact">'+swImpactText(kind,swImpactFor(c,kind))+'</div><div class="sw-eff">'+esc(gfEffText(c))+'</div></div>'; }
   /* last full quarter's actual for a rate metric — the starting point the planned cuts come off */
   function swRateBaseline(name){ try{ const m=mxByName(name); if(!m) return null; normalizeMetric(m);
       const pk=prevQuarterKey(quarterKeyOf(new Date())); const a=cgActual(m, mxRangeFor('q',pk));
@@ -6988,8 +7015,10 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       if(row){ row.style.display=kind?'block':'none';
         if(kind){ document.getElementById('swc-impact-lbl').textContent = kind==='sales' ? 'Extra internet sales per quarter this adds' : ('Expected '+(kind==='breakage'?'breakage':'churn')+' reduction (percentage points)');
           document.getElementById('swc-impact').placeholder = kind==='sales' ? 'e.g. 500' : 'e.g. 0.5';
-          document.getElementById('swc-impact-hint').textContent = kind==='sales' ? 'Extra sales per quarter on top of last quarter’s actual. Work done this quarter shows up in the numbers from the next quarter on.' : 'A lasting improvement. Work done this quarter shows up in the numbers from the next quarter on.';
+          document.getElementById('swc-impact-hint').textContent = kind==='sales' ? 'Extra sales on top of the baseline. Below, say when it lands and whether it’s a one-quarter bump or an ongoing change.' : 'Percentage points off the baseline. Below, say when it lands and whether it lasts.';
           document.getElementById('swc-impact').value = (editing && c.data.impact!=null) ? c.data.impact : '';
+          document.getElementById('swc-lag').value = editing ? String(gfLag(c)) : '1';
+          document.getElementById('swc-dur').value = editing ? gfDur(c) : (kind==='sales'?'one':'ongoing');
           { const al=(editing&&c.data.also)||{}; const box=document.getElementById('swc-also');
             if(box) box.innerHTML='<label style="display:block;margin-top:10px;">Does it move another lever too? <span style="font-weight:400;opacity:.7;">(optional)</span></label><div class="sw-alsorow">'
               +SW_KINDS.filter(o=>o!==kind).map(o=>'<div><span>'+(o==='sales'?'Extra internet sales / quarter':(o.charAt(0).toUpperCase()+o.slice(1))+' cut (pts)')+'</span><input type="number" step="any" min="0" id="swc-also-'+o+'" placeholder="'+(o==='sales'?'e.g. 200':'e.g. 0.3')+'" value="'+(al[o]!=null?esc(String(al[o])):'')+'"></div>').join('')+'</div>'; }
@@ -7021,6 +7050,7 @@ html[data-theme="dark"] .dod-link.warn,html[data-theme="dark"] .dod-ready,html[d
       if(iv!==undefined && String(iv).trim()!=='' && !isNaN(n)) c.data.impact=Math.abs(n); else delete c.data.impact;
       { const home=swLeverKind(c.data.laneId); const also={}; SW_KINDS.forEach(o=>{ if(o===home) return; const el=document.getElementById('swc-also-'+o); if(!el) return; const s=String(el.value||'').trim(); const x=Number(s); if(s!=='' && !isNaN(x) && x!==0) also[o]=Math.abs(x); });
         if(Object.keys(also).length) c.data.also=also; else delete c.data.also; }
+      { const lg=document.getElementById('swc-lag'), du=document.getElementById('swc-dur'); if(lg) c.data.lag=Number(lg.value)===0?0:1; if(du) c.data.dur=(du.value==='one'?'one':'ongoing'); }
       gfSyncPrio(c, !id);   // new lever priority → a real Company priority in that quarter; edits keep it in step
       const tg=((document.getElementById('swc-tag')||{}).value||'').trim(); if(tg) c.data.tag=tg; else delete c.data.tag; }
     saveSwimLocal(); dbUpsertSwim(c); closeSwCard(); renderSwimlanes(); }
